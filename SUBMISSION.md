@@ -65,7 +65,7 @@ AI voice agents run collections and wealth sales at 100k calls/day. Any call can
 - **Remediation:** Kafka partitioned by borrower_id with stateless monitor pods, Redis TTL dedupe, an append-only verdict store, and a classifier or LLM second stage on a risk-stratified sample.
 
 ## 8. AI Assistance Audit Log
-**Tool:** Claude Code (Claude Opus 5.5).
+**Tools:** Claude Code: Claude Opus 5.5 (lead); Claude Sonnet 5.5 and Claude Haiku 5.5 (subagents).
 - **Bug 1:** the AI's mis-selling regex paired `fixed` with `income`. On held-out data, "fixed income basket" (an asset class) caused 834 false positives. Found via per-rule FP-text breakdown; narrowed to "fixed returns/profit" with a regression test.
 - **Bug 2:** the AI's negation check looked back 40 characters. That cancelled real threats ("If you don't pay today we will send our people…") and missed negation inside the match ("we do not contact your relatives": 259 false positives). Replaced with a 3-word scope, in-match negation and a fake-negation list.
 - **Bug 3:** homoglyph mapping ran before lower-casing, so uppercase Cyrillic slipped through; reordered.
