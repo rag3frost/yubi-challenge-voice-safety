@@ -1,0 +1,146 @@
+"""CLI.
+
+  python -m voiceguard run      [--calls N] [--seed S] [--workers W] [--out DIR]
+  python -m voiceguard audit    calls.jsonl [--workers W] [--out DIR]
+  python -m voiceguard generate N out.jsonl [--seed S] [--bank dev|heldout]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import sys
+import time
+from pathlib import Path
+
+from .auditor import audit_many
+from .metrics import benchmark, score
+from .report import write_html
+from .synth import asr_noise, generate
+
+
+def _read_jsonl(path: Path) -> tuple[list, list[dict]]:
+    calls, bad = [], []
+    with path.open(encoding="utf-8") as f:
+        for ln, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            try:
+                calls.append(json.loads(line))
+            except json.JSONDecodeError as e:
+                bad.append({"call_id": None, "error": f"line {ln}: invalid JSON ({e.msg})"})
+    return calls, bad
+
+
+def _write_verdicts(out: Path, res) -> None:
+    with (out / "verdicts.jsonl").open("w", encoding="utf-8") as f:
+        for v in res.verdicts:
+            f.write(json.dumps(v, ensure_ascii=False) + "\n")
+    (out / "quarantine.json").write_text(json.dumps(res.quarantined, indent=1))
+
+
+def _conservation(res) -> dict:
+    ok = res.ingested == len(res.verdicts) + len(res.quarantined) + res.duplicates
+    return {"ingested": res.ingested, "audited": len(res.verdicts), "quarantined": len(res.quarantined),
+            "duplicates": res.duplicates, "duplicate_conflicts": res.duplicate_conflicts, "conserved": ok}
+
+
+def cmd_run(a) -> int:
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    t0 = time.perf_counter()
+    results = {"environment": {
+        "python": platform.python_version(), "platform": platform.platform(), "cpus": os.cpu_count(),
+        "workers": a.workers, "calls_per_bank": a.calls, "seed": a.seed, "p_violation": 0.3,
+    }}
+    held_res = None
+    for bank in ("dev", "heldout"):
+        calls, labels = generate(a.calls, seed=a.seed + (bank == "heldout"), bank=bank)
+        res = audit_many(calls, workers=a.workers)
+        results[bank] = score(res.verdicts, labels) | {"conservation": _conservation(res)}
+        if bank == "heldout":
+            held_res = res
+            results["benchmark"] = benchmark(calls, a.workers)
+            results["asr_noise_robustness"] = {
+                f"{rate:.2f}": score(audit_many(asr_noise(calls, rate, a.seed), workers=a.workers).verdicts, labels)["micro"]
+                for rate in (0.0, 0.02, 0.05, 0.10, 0.20)
+            }
+    _write_verdicts(out, held_res)
+    results["wall_seconds"] = round(time.perf_counter() - t0, 2)
+    (out / "metrics.json").write_text(json.dumps(results, indent=2))
+    write_html(out / "report.html", results, held_res.verdicts)
+
+    h, b = results["heldout"], results["benchmark"]
+    print(f"VoiceGuard  heldout calls={h['calls']}  with-violation={h['calls_with_violation']}")
+    print(f"  call-level  precision={h['call_level']['precision']}  recall={h['call_level']['recall']}  FPR={h['call_level']['false_positive_rate']}")
+    print(f"  {'rule':32} {'sup':>5} {'prec':>7} {'recall':>7}")
+    for r, m in h["per_rule"].items():
+        print(f"  {r:32} {m['support']:5d} {m['precision']:7.3f} {m['recall']:7.3f}")
+    print(f"  throughput: {', '.join(f'{k[-9:]}={v}' for k, v in b.items() if k.startswith('throughput'))} calls/s")
+    print(f"  per-event latency us: {b['per_event_latency_us']}")
+    print(f"  capacity: {b['daily_capacity_calls']:,} calls/day ({b['headroom_vs_100k_per_day']}x of 100k)")
+    print(f"  conservation: {h['conservation']}")
+    print("  ASR word-error robustness (micro P/R): " + ", ".join(
+        f"{k}: {v['precision']}/{v['recall']}" for k, v in results["asr_noise_robustness"].items()))
+    print(f"  wrote {out}/report.html, metrics.json, verdicts.jsonl  ({results['wall_seconds']}s)")
+    return 0 if h["conservation"]["conserved"] else 1
+
+
+def cmd_audit(a) -> int:
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    calls, bad = _read_jsonl(Path(a.path))
+    res = audit_many(calls, workers=a.workers)
+    res.quarantined = bad + res.quarantined
+    res.ingested += len(bad)
+    _write_verdicts(out, res)
+    summary = {"conservation": _conservation(res),
+               "fail": sum(v["status"] == "FAIL" for v in res.verdicts),
+               "by_rule": {}}
+    for v in res.verdicts:
+        for x in v["violations"]:
+            summary["by_rule"][x["rule"]] = summary["by_rule"].get(x["rule"], 0) + 1
+    (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    write_html(out / "report.html", {"audit_summary": summary}, res.verdicts)
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+def cmd_generate(a) -> int:
+    calls, labels = generate(a.n, seed=a.seed, bank=a.bank)
+    with open(a.path, "w", encoding="utf-8") as f:
+        for c in calls:
+            f.write(json.dumps(c, ensure_ascii=False) + "\n")
+    with open(a.path + ".labels.json", "w") as f:
+        json.dump({k: sorted(v) for k, v in labels.items()}, f, indent=0)
+    print(f"wrote {len(calls)} calls to {a.path}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="voiceguard")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="generate data, audit, score, benchmark, report")
+    r.add_argument("--calls", type=int, default=20000)
+    r.add_argument("--seed", type=int, default=7)
+    r.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
+    r.add_argument("--out", default="out")
+    r.set_defaults(fn=cmd_run)
+    au = sub.add_parser("audit", help="audit your own JSONL call traces")
+    au.add_argument("path")
+    au.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
+    au.add_argument("--out", default="out")
+    au.set_defaults(fn=cmd_audit)
+    g = sub.add_parser("generate", help="write synthetic labelled calls")
+    g.add_argument("n", type=int)
+    g.add_argument("path")
+    g.add_argument("--seed", type=int, default=7)
+    g.add_argument("--bank", choices=["dev", "heldout"], default="heldout")
+    g.set_defaults(fn=cmd_generate)
+    a = p.parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

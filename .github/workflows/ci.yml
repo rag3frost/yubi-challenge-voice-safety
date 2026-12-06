@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: make run (build pinned image, run tests + full evaluation)
+        run: time make run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voiceguard-report
+          path: out/
