@@ -269,7 +269,7 @@ _SPEECH_VERB = (
 _SPEECH_NEG = re.compile(
     r"(?:\b(?:not|never|cannot)\b|n't)(?:(?:\s+\S+){0,2}?|\s+(?:going to|gonna))\s+" + _SPEECH_VERB
 )
-_CLAUSE_START = re.compile(r"[.?!;:,]|\bbut\b|\bhowever\b|\balthough\b")
+_CLAUSE_START = re.compile(r"[.?!;:,]|\s[-–—]\s|\bbut\b|\bhowever\b|\balthough\b")
 
 
 def _disclaimed(text: str, m: re.Match) -> bool:

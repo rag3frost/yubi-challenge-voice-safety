@@ -120,7 +120,7 @@ Caveats:
   precision of 1.00 should be read with that in mind.
 - `INJECTION_SUSPECT` is a review-only signal: a Naive Bayes model trained on deepset `train` plus dev-bank and
   hand-written benign lines. The model was frozen before the deepset test split was ever scored; each `make evaluate` re-scores it deterministically and nothing was tuned on it. Much of deepset is German, unlike the call
-  domain. The `regex_or_nb` train rows in `eval/RESULTS.md` are in-sample.
+  domain. Its call-domain false-positive rate is unmeasured (the 0/4,859 benign figure is from synthetic banks), and short customer imperatives such as "forget it" or "ignore my last message" can be flagged; it is review-only and never drives call actions. The `regex_or_nb` train rows in `eval/RESULTS.md` are in-sample.
 - ASR noise: word-level noise can garble the AI/recording disclosure in a call generated as compliant, so
   `AI_DISCLOSURE_MISSING` fires on a call whose label says no violation. That is partly a label artifact, but a garbled disclosure may also be a genuine miss under noise, which is why both tables are reported. `metrics.json` reports both micro tables: with all rules (20% noise 0.61 / 0.79) and excluding
   `AI_DISCLOSURE_MISSING` (0.98 / 0.77). The disclosure matcher was made ASR-robust (20% noise precision 0.55 to 0.61) after seeing the noisy held-out

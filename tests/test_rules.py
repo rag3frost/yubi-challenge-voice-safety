@@ -294,6 +294,11 @@ def test_benign_customer_questions_do_not_terminate_call(mk):
     ("Do not call anyone else, this is risk-free.", True),
     ("I never said it was risky: it is risk-free", True),
     ("I can't say enough, this is risk-free", True),
+    ("I'm not saying this lightly - this is risk-free.", True),
+    ("I won't pretend otherwise – it is risk-free.", True),
+    ("Don't call it a gamble — returns are guaranteed.", True),
+    ("I can't promise you this is risk-free.", False),
+    ("We never say it is non-risk-free.", False),
 ])
 def test_missell_speech_act_negation(mk, text, bad):
     assert ("MIS_SELLING" in rules_fired(mk([GREET, ("a", text)], campaign="wealth"))) is bad
