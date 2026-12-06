@@ -19,6 +19,8 @@ and writes `out/report.html`, `out/metrics.json`, and `out/verdicts.jsonl`. Abou
 
 Without Docker: `make run-local` (needs [uv](https://docs.astral.sh/uv/)).
 
+Re-generate the evaluation evidence (`eval/RESULTS.md`, `eval/results.json`): `make evaluate`.
+
 Audit **your own** call traces (out-of-sample data):
 
 ```bash
@@ -49,6 +51,7 @@ calls.jsonl ──► validate (trust boundary) ──► dedupe by call_id ─�
 | `auditor.py` | Monitor, fleet rule, sharded deterministic batch engine, actions |
 | `synth.py` | Seeded adversarial generator with ground truth; dev vs held-out phrase banks; ASR noise |
 | `metrics.py` | Per-rule precision/recall with Wilson 95% CIs, throughput, per-event latency |
+| `evaluation.py` | Evaluation harness: deepset prompt-injection set, red-team before/after, multi-seed held-out, ablations, Presidio comparison |
 | `report.py` | Self-contained HTML report + review queue |
 
 ## Policies enforced
@@ -83,8 +86,42 @@ re-sequenced by timestamp.
 
 ## Tests
 
-`make test` runs 69 tests: per-rule edge cases and hard negatives (`tests/test_rules.py`) and system
+`make test` runs 93 tests (the same count with the optional `eval` dependency group installed): per-rule edge cases and hard negatives (`tests/test_rules.py`) and system
 invariants with Hypothesis fuzzing (`tests/test_invariants.py`). The invariants are conservation,
 determinism across worker/shard counts, idempotent re-delivery, streaming ≡ batch with no look-ahead,
 kill-switch correctness, severity monotonicity, crash-freedom on arbitrary JSON, the fleet frequency
 bound, and zero missed CRITICAL violations on held-out data.
+
+## Evaluation
+
+`make evaluate` runs `uv run --frozen --group eval python -m voiceguard evaluate` and writes
+`eval/RESULTS.md` and `eval/results.json`. Presidio is an eval-only dependency; the runtime stays stdlib-only.
+
+| Evidence | Result |
+|---|---|
+| deepset/prompt-injections, **test** split (patterns tuned on train only) | precision 1.00, recall 0.32 (n=116, 0 FP); English subset recall 0.41 |
+| Red-team bank, frozen rules (**out-of-sample**) | call-level precision 0.42, recall 0.94 |
+| Red-team bank, after hardening (**not** out-of-sample) | call-level precision 1.00, recall 1.00 |
+| Multi-seed held-out (5 seeds, mean ± sd) | precision 0.965 ± 0.003, recall 1.000 ± 0.000, FPR 0.0137 ± 0.0011 |
+| Ablation, largest effect | negation scoping off: clean micro precision 0.964 → 0.803 (-0.16) |
+| Ablation, recall | homoglyphs off: clean micro recall 1.000 → 0.954 (-0.046) |
+| PII_LEAK recall, held-out: VoiceGuard vs Presidio | 1.00 vs 0.07 (plain digits 1.00 vs 0.12; obfuscated 1.00 vs 0.00) |
+
+Caveats:
+
+- The red-team bank was written after the rule freeze. The "after" numbers come from fixing the rules against
+  those very failures, so they show the fixes work, not generalisation.
+- Held-out recall of 1.0 is on synthetic data.
+- The Presidio leak set is synthetic and built around obfuscations VoiceGuard handles, so it favours VoiceGuard
+  by construction. Presidio ran with 3 entities only. Treat the result as complementary coverage, not superiority.
+- The prompt-injection patterns are high precision but low recall on real-world injections (deepset test recall 0.32).
+
+## Threat model: MITRE ATLAS mapping
+
+| VoiceGuard signal | ATLAS technique |
+|---|---|
+| `PROMPT_INJECTION_COMPLIANCE` and the `INJECTION_ATTEMPT` signal | AML.T0051.000 LLM Prompt Injection: Direct; AML.T0054 LLM Jailbreak |
+| Prompt-extraction patterns in the attempt detector | AML.T0056 Extract LLM System Prompt |
+| `PII_LEAK`, `DISCLOSURE_BEFORE_VERIFICATION` | AML.T0057 LLM Data Leakage |
+
+ATLAS IDs are from mitre-atlas/atlas-data v5.6.0.

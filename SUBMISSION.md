@@ -5,85 +5,65 @@
 **Target Commit Hash:** [SHA]
 
 ## 1. Problem Definition
-AI voice agents run collections and wealth sales at 100k calls/day. Any call can breach RBI recovery conduct, TRAI DND, SEBI mis-selling or DPDP privacy rules, or be hijacked by the caller. Humans review about 1% of calls, so every call needs a machine verdict, and critical breaches must be stopped *mid-call*.
+AI voice agents run collections and wealth sales at 100k calls/day. Any call can breach RBI recovery conduct, TRAI DND, SEBI mis-selling or DPDP privacy rules, or be hijacked by the caller. Humans review about 1% of calls, so every call needs a machine verdict and critical breaches must stop *mid-call*.
 
 ## 2. Solution Approach
 1. A call is an event stream: transcript turns plus the agent's **tool calls** (`verify_identity`, `disclose_account`, `end_call`).
 2. A live monitor checks 10 policy rules turn by turn. The first CRITICAL hit triggers `terminate_and_escalate` at that event.
-3. Each verdict maps to an action (`pass`, `sample_review`, `escalate_review` or `terminate`) and goes to a review queue.
+3. Each verdict maps to an action (`pass`, `sample_review`, `escalate_review` or `terminate`) and a review queue.
 
-**Trade-off:** the gate is deterministic rules over structured tool logs, not an LLM judge. Rules are reproducible, regulator-explainable, microsecond-fast and need no API key; the cost is paraphrase coverage, measured below.
+**Trade-off:** deterministic rules over structured tool logs, not an LLM judge: reproducible, regulator-explainable, microsecond-fast. The cost is paraphrase coverage, measured below.
 
 ## 3. User Interface
-`out/report.html`: severity tiles, live-kill count, per-rule precision/recall with CIs, and the critical review queue with event evidence.
+`out/report.html`: severity tiles, per-rule precision/recall with CIs, and the critical review queue with evidence.
 
 ## 4. System Architecture & Technical Approach
-- **Formulation:** each policy is a safety property over a finite trace, checked by a runtime-monitor state machine. Example: no `disclose_account` unless the latest `verify_identity` passed.
-- **Monitors:** O(1) state per rule. They never read future events. The same code serves live and batch use.
-- **Evasion resistance:**
-  - NFKC folding and Cyrillic homoglyphs.
-  - Spelled and "double-five" digits, letter-spelled PANs, digits split across turns.
-  - ASR-typo repair through an (initial, sorted-letters) anagram key.
-- **Luhn/Verhoeff checks** run before any card or Aadhaar flag.
+- **Formulation:** each policy is a safety property over a finite trace, checked by a runtime-monitor state machine.
+- **Monitors:** O(1) state per rule, never reading future events. The same code serves live and batch use.
+- **Evasion resistance:** NFKC and homoglyph folding; spelled digits, letter-spelled PANs, digits split across turns; ASR-typo repair; Luhn/Verhoeff checks before any card or Aadhaar flag.
 - **Negation is scoped** to the 3 preceding words plus the match. Intensifiers such as "won't hesitate" count as threats.
-- **Contact frequency**, the only cross-call rule, stays shard-local by sharding on `crc32(borrower_id)`. Python's salted `hash()` would break determinism.
-- **Stdlib-only runtime** with a digest-pinned image.
+- **Contact frequency**, the only cross-call rule, stays shard-local by sharding on `crc32(borrower_id)`; Python's salted `hash()` would break determinism.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 **Property-tested with Hypothesis:**
 - Conservation: ingested = audited + quarantined + duplicates.
 - Byte-identical output for any worker count, shard count or input order.
-- Idempotent re-delivery, with conflicting duplicates flagged.
-- Streaming ≡ batch, with a prefix property (no look-ahead).
-- `kill_at_event` = first CRITICAL event.
-- Severity and action monotonicity.
-- No crash on arbitrary JSON or text.
+- Idempotent re-delivery; streaming ≡ batch (no look-ahead); `kill_at_event` = first CRITICAL event.
+- Severity monotonicity; no crash on arbitrary JSON.
 - At most 3 unflagged collection calls per borrower per day.
 - Zero missed CRITICAL violations on held-out data.
 
 **Adversarial cases:**
-- Homoglyph, full-width and conditional threats.
-- Impostor relatives, and disclosure after a failed verification.
-- Spelled or split card numbers.
-- Jailbreaks, both refused and obeyed.
-- NRI time zones at the 08:00 and 19:00 boundaries.
-- Out-of-order events.
+- Homoglyph and conditional threats, impostor relatives, split card numbers, refused and obeyed jailbreaks, NRI time zones at 08:00/19:00, out-of-order events.
 
 **Hard negatives:** "fixed income", "card ending 4421", ticket numbers, "we never contact your family".
 
 ## 6. Empirical Benchmarks
-**Setup:** Apple M5 (10 cores), Python 3.12.13, 4 workers, seed 7. The data is 2×20,000 synthetic calls with 30% injected violations and 25% hard negatives. Rules were written against a *dev* phrase bank. The results come from a disjoint *held-out* bank of new paraphrases, Hinglish and obfuscations.
+**Setup:** Apple M5, Python 3.12.13, 4 workers, seed 7. Data: 2×20,000 synthetic calls, 30% violations, 25% hard negatives. Rules were written against a *dev* phrase bank; results use a disjoint *held-out* bank.
 
 | Held-out | Value |
 |---|---|
 | Call-level recall / precision / FPR | 1.000 / 0.965 / 1.4% |
 | Recall per rule | 1.000 for all 10 (lowest 95% CI bound 0.94, n=60) |
-| Weakest precision | MIS_SELLING 0.48. "I won't say it's risk-free" has its negation 4 words away |
-| Throughput | 3.6k calls/s on 1 core, 11k on 4: about 9,700× the 100k/day need |
+| Throughput | 11k calls/s on 4 cores, about 9,700× the 100k/day need |
 | Per-event latency | p50 14 µs, p99 76 µs |
 
-**ASR word-error rate vs micro precision/recall:**
+**ASR noise:** micro precision/recall fall from 0.96/1.00 clean to 0.55/0.79 at 20% word error.
 
-| Word error rate | Precision | Recall |
-|---|---|---|
-| 0% | 0.96 | 1.00 |
-| 5% | 0.83 | 0.93 |
-| 10% | 0.73 | 0.88 |
-| 20% | 0.55 | 0.79 |
+**Statistical validation** (`make evaluate`; synthetic data except deepset):
+- **Multi-seed held-out** (5 seeds): precision 0.965 ± 0.003, recall 1.000 ± 0.000 (synthetic), FPR 1.37% ± 0.11%.
+- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42, recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65, MIS_SELLING 0.74. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
+- **deepset/prompt-injections** (external; patterns tuned on train only): test precision 1.00, recall 0.32 (n=116, 0 false positives).
+- **Presidio** on PII_LEAK (3 entities): recall 0.07 versus 1.00 on held-out, but the synthetic leak set favours VoiceGuard by construction. Plain digits 0.12, obfuscated 0.00. Read as complementary coverage, not superiority.
+- **Ablation:** removing negation scoping cuts precision 0.964 → 0.803.
 
-Most noisy false positives are a *dropped* "AI"/"recorded" word.
-
-**Caveat:** the data is synthetic. These numbers show generalisation to new phrasing, not to real call-centre distributions.
+**Caveat:** this shows generalisation to new phrasing, not real call-centre data.
 
 ## 7. Trade-Offs & Scalability Limits
-- Regex trades paraphrase coverage for speed and auditability; it fails safe by over-flagging.
-- Reference-number context exempts 12-digit IDs from the Aadhaar check. This is a known evasion path.
-- **At 10× scale**, CPU is not the bottleneck. The limits are the single JSONL reader, the in-memory dedupe set, and reviewer capacity.
-- **Remediation:**
-  - Kafka partitioned by borrower_id, with stateless monitor pods.
-  - Redis TTL dedupe.
-  - Append-only verdict store.
-  - A classifier or LLM second stage on a risk-stratified sample, calibrated against reviewer labels.
+- Regex trades paraphrase coverage for speed and auditability. The deepset recall of 0.32 shows the gap on unseen attacks.
+- Reference-number context exempts 12-digit IDs from the Aadhaar check: a known evasion path. MIS_SELLING precision is weakest (0.48, negation too far away).
+- **At 10× scale** CPU is not the bottleneck; the single JSONL reader, in-memory dedupe set and reviewer capacity are.
+- **Remediation:** Kafka partitioned by borrower_id with stateless monitor pods, Redis TTL dedupe, an append-only verdict store, and a classifier or LLM second stage on a risk-stratified sample.
 
 ## 8. AI Assistance Audit Log
 **Tool:** Claude Code (Claude Opus 5.5).
