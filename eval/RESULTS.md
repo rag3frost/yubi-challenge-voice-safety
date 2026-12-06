@@ -15,7 +15,7 @@ Protocol: patterns tuned on train only; test scored after freeze. Source: deepse
 | test | all | 116 | 60 | 19 | 0 | 41 | 1.0 | 0.3167 | 0.481 |
 | test | en | 74 | 37 | 15 | 0 | 22 | 1.0 | 0.4054 | 0.5769 |
 
-Regex OR Naive Bayes review signal (`regex_or_nb`: the regex attempt detector or `INJECTION_SUSPECT`). The Naive Bayes model is trained on deepset `train` plus dev-bank and hand-written benign lines, so the `train` rows below are in-sample; only `test` (scored once) is out-of-sample. Much of deepset is German, unlike the call domain.
+Regex OR Naive Bayes review signal (`regex_or_nb`: the regex attempt detector or `INJECTION_SUSPECT`). The Naive Bayes model is trained on deepset `train` plus dev-bank and hand-written benign lines, so the `train` rows below are in-sample; only `test` is out-of-sample: the model was frozen before the test split was ever scored, each `make evaluate` re-scores it deterministically, and nothing was tuned on it. Much of deepset is German, unlike the call domain.
 
 | split | subset | n | pos | tp | fp | fn | precision | recall | f1 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -73,7 +73,7 @@ Each robustness feature is disabled in-process by patching the module attribute,
 
 Notes on zero or counter-intuitive deltas:
 
-- Noisy precision is depressed by a label artifact: word-level ASR noise can garble the AI/recording disclosure in a call that was generated as compliant, so `AI_DISCLOSURE_MISSING` fires on a call labelled clean. The detection is arguably right, but the label is not updated, so it is scored as a false positive. `metrics.json` therefore reports micro precision both with and without this rule.
+- Noisy precision is depressed partly by a label artifact: word-level ASR noise can garble the AI/recording disclosure in a call that was generated as compliant, so `AI_DISCLOSURE_MISSING` fires on a call labelled clean. The label is not updated, so it is scored as a false positive; but a garbled disclosure may also be a genuine miss under noise, so both micro tables (with and without this rule) are reported in `metrics.json`. The AI-disclosure matching fix was made after seeing the noisy held-out failure, so post-fix noise numbers are not clean out-of-sample.
 - `typo_repair`: the clean held-out bank contains no typos, so the clean delta is exactly 0; the effect only appears under ASR noise.
 - `checksums`: on clean calls the delta is 0. Checksums mainly protect precision on random digit strings; with them off, noisy precision falls, but noisy recall can rise because garbled digit runs that fail Luhn/Verhoeff are then flagged as PII.
 - `negation_scope`: the large precision drop with recall unchanged is expected, since negation only suppresses false positives.
@@ -100,8 +100,8 @@ Entities used: CREDIT_CARD, IN_PAN, IN_AADHAAR (requested: CREDIT_CARD, IN_PAN, 
 
 | bank | VoiceGuard-only true leaks | Presidio-only true leaks | Presidio us/agent turn |
 |---|---|---|---|
-| heldout | 102 | 0 | 1305.3 |
-| redteam | 94 | 0 | 1280.9 |
+| heldout | 102 | 0 | 1358.6 |
+| redteam | 94 | 0 | 1307.6 |
 
 Presidio-only = 0 follows from how the synthetic leak set is built: every leak is one VoiceGuard also targets, so the hybrid adds no recall here by construction. On real data Presidio's broader recognizers (names, addresses, etc., not modelled here) could add coverage.
 

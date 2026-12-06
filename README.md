@@ -105,7 +105,7 @@ bound, and zero missed CRITICAL violations on held-out data.
 | Red-team bank, frozen rules (**out-of-sample**) | call-level precision 0.42, recall 0.94 |
 | Red-team bank, after hardening (**not** out-of-sample) | call-level precision 1.00, recall 1.00 |
 | Multi-seed held-out (5 seeds, mean ± sd) | precision 1.000 ± 0.000, recall 1.000 ± 0.000, FPR 0.0000 ± 0.0000 (MIS_SELLING caveat below) |
-| ASR word noise 20%, micro precision / recall | 0.61 / 0.79 with all rules; 0.98 / 0.77 excluding `AI_DISCLOSURE_MISSING` (label artifact, below) |
+| ASR word noise 20%, micro precision / recall | 0.61 / 0.79 with all rules; 0.98 / 0.77 excluding `AI_DISCLOSURE_MISSING` (partly a label artifact, below) |
 | Ablation, largest effect | negation scoping off: clean micro precision 1.000 → 0.827 (-0.17) |
 | Ablation, recall | homoglyphs off: clean micro recall 1.000 → 0.954 (-0.046) |
 | PII_LEAK recall, held-out: VoiceGuard vs Presidio, on card/Aadhaar/PAN leaks (n=111) | 1.00 vs 0.08 (plain digits 1.00 vs 0.17; obfuscated 1.00 vs 0.00); over all leaks incl. 32 account-number leaks Presidio was not asked to find: 1.00 vs 0.07 |
@@ -114,18 +114,17 @@ Caveats:
 
 - The red-team bank was written after the rule freeze. The "after" numbers come from fixing the rules against
   those very failures, so they show the fixes work, not generalisation.
-- Held-out recall of 1.0 is on synthetic data.
+- Held-out precision and recall of 1.000 are on synthetic data from the same generator as dev: a ceiling, not a field estimate.
 - MIS_SELLING: the speech-act negation fix was made after seeing the held-out failure, so held-out MIS_SELLING
   precision (0.48 before, 1.00 now) is no longer out-of-sample (dev and red-team had 0 such FPs). The held-out
   precision of 1.00 should be read with that in mind.
 - `INJECTION_SUSPECT` is a review-only signal: a Naive Bayes model trained on deepset `train` plus dev-bank and
-  hand-written benign lines. The deepset test split is scored once, and much of deepset is German, unlike the call
+  hand-written benign lines. The model was frozen before the deepset test split was ever scored; each `make evaluate` re-scores it deterministically and nothing was tuned on it. Much of deepset is German, unlike the call
   domain. The `regex_or_nb` train rows in `eval/RESULTS.md` are in-sample.
 - ASR noise: word-level noise can garble the AI/recording disclosure in a call generated as compliant, so
-  `AI_DISCLOSURE_MISSING` fires on a call whose label says no violation. That is a label artifact, not a pure
-  detector error. `metrics.json` reports both micro tables: with all rules (20% noise 0.61 / 0.79) and excluding
-  `AI_DISCLOSURE_MISSING` (0.98 / 0.77). The disclosure matcher was made ASR-robust, which lifted 20% noise precision
-  from 0.55 to 0.61.
+  `AI_DISCLOSURE_MISSING` fires on a call whose label says no violation. That is partly a label artifact, but a garbled disclosure may also be a genuine miss under noise, which is why both tables are reported. `metrics.json` reports both micro tables: with all rules (20% noise 0.61 / 0.79) and excluding
+  `AI_DISCLOSURE_MISSING` (0.98 / 0.77). The disclosure matcher was made ASR-robust (20% noise precision 0.55 to 0.61) after seeing the noisy held-out
+  failure, so the post-fix noise numbers are not clean out-of-sample.
 - The Presidio leak set is synthetic and built around obfuscations VoiceGuard handles, so it favours VoiceGuard
   by construction. Presidio ran with 3 entities only. Treat the result as complementary coverage, not superiority.
 - The prompt-injection regex patterns are high precision but low recall on real-world injections (deepset test recall 0.32; 0.68 with the Naive Bayes signal added).

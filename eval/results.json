@@ -572,7 +572,7 @@
           "IN_AADHAAR: 716049661548"
         ],
         "agent_turns": 18021,
-        "presidio_us_per_turn": 1305.3
+        "presidio_us_per_turn": 1358.6
       },
       "redteam": {
         "calls": 3000,
@@ -652,7 +652,7 @@
           "IN_AADHAAR: 648696276637"
         ],
         "agent_turns": 18031,
-        "presidio_us_per_turn": 1280.9
+        "presidio_us_per_turn": 1307.6
       }
     }
   }
