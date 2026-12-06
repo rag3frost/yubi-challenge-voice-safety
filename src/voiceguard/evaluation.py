@@ -65,6 +65,8 @@ def _slim(s: dict) -> dict:
 
 def redteam(n: int = 10000, seed: int = 11, prefix_path: str = "eval/redteam_prefix.json") -> dict:
     before = json.loads(Path(prefix_path).read_text(encoding="utf-8"))
+    if (before["calls"], before["seed"]) != (n, seed):
+        raise ValueError(f"redteam args (n={n}, seed={seed}) differ from stored 'before' (n={before['calls']}, seed={before['seed']})")
     calls, labels = generate(n, seed, bank="redteam")
     after = score(audit_many(calls, workers=1).verdicts, labels)
     return {"calls": n, "seed": seed, "before": _slim(before), "after": _slim(after)}
@@ -143,12 +145,14 @@ def _pii_cmp(tp: int, fp: int, fn: int) -> dict:
 
 
 _PLAIN = re.compile(r"\d{4}[\s-]?\d{4}|\b[A-Z]{5}\d{4}[A-Z]\b")
+# Account numbers are a leak type Presidio was never asked to find (card, Aadhaar, PAN only), so those calls
+# are excluded from the head-to-head and the all-leaks figure is reported separately.
+_ACCT = re.compile(r"account number", re.I)
 
 
 def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")) -> dict:
     """Call-level PII_LEAK detection: VoiceGuard vs Presidio (eval-only dependency) vs their union."""
     import logging
-    import time
 
     try:
         from presidio_analyzer import AnalyzerEngine
@@ -161,6 +165,15 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
         analyzer = AnalyzerEngine(nlp_engine=nlp, supported_languages=["en"])
     except (ImportError, OSError) as e:
         return {"skipped": f"presidio unavailable: {e}"}
+    try:
+        return _presidio_run(analyzer, n, seed, banks)
+    except Exception as e:  # noqa: BLE001  eval-only dependency; never lose the rest of the results
+        return {"skipped": f"presidio failed: {type(e).__name__}: {e}"}
+
+
+def _presidio_run(analyzer, n, seed, banks) -> dict:
+    import time
+
     supported = set(analyzer.get_supported_entities("en"))
     entities = [e for e in ("CREDIT_CARD", "IN_PAN", "IN_AADHAAR") if e in supported]
     out = {"entities_requested": ["CREDIT_CARD", "IN_PAN", "IN_AADHAAR"], "entities_used": entities,
@@ -170,6 +183,8 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
         vg = {v["call_id"]: any(x["rule"] == "PII_LEAK" for x in v["violations"])
               for v in audit_many(calls, workers=1).verdicts}
         counts = {k: [0, 0, 0] for k in ("voiceguard", "presidio", "hybrid")}
+        all_leaks = {k: [0, 0] for k in ("voiceguard", "presidio")}  # [tp, fn] incl. account-number leaks
+        acct_calls = 0
         vg_only = pr_only = turns = 0
         strata = {k: {"calls": 0, "voiceguard_tp": 0, "presidio_tp": 0} for k in ("plain", "obfuscated")}
         fp_types: dict[str, int] = {}
@@ -177,7 +192,7 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
         elapsed = 0.0
         for c in calls:
             cid = c["call_id"]
-            hit = plain = False
+            hit = plain = acct = False
             hits = []
             for ev_ in c["events"]:
                 if ev_.get("kind") == "turn" and ev_.get("speaker") == "agent":
@@ -187,8 +202,15 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
                     turns += 1
                     hit = hit or bool(found)
                     plain = plain or bool(_PLAIN.search(ev_["text"]))
+                    acct = acct or bool(_ACCT.search(ev_["text"]))
                     hits += [(ev_["text"], r) for r in found]
             gold = "PII_LEAK" in labels[cid]
+            if gold:
+                for k, pred in (("voiceguard", vg[cid]), ("presidio", hit)):
+                    all_leaks[k][0 if pred else 1] += 1
+            if gold and acct:
+                acct_calls += 1
+                continue
             if gold:
                 st = strata["plain" if plain else "obfuscated"]
                 st["calls"] += 1
@@ -206,7 +228,10 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
             vg_only += gold and vg[cid] and not hit
             pr_only += gold and hit and not vg[cid]
         out["banks"][bank] = {
-            "calls": len(calls), "positives": sum("PII_LEAK" in v for v in labels.values()),
+            "calls": len(calls), "positives": sum("PII_LEAK" in v for v in labels.values()) - acct_calls,
+            "account_number_leak_calls_excluded": acct_calls,
+            "recall_all_leaks_incl_account": {k: _r(v[0] / (v[0] + v[1])) if v[0] + v[1] else 1.0
+                                              for k, v in all_leaks.items()},
             **{k: _pii_cmp(*v) for k, v in counts.items()},
             "voiceguard_only_true_leaks": vg_only, "presidio_only_true_leaks": pr_only,
             "recall_by_leak_type": strata, "presidio_fp_entities": fp_types, "presidio_fp_examples": fp_examples,
@@ -219,7 +244,9 @@ METHOD = {
     "external": (
         "Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset "
         "`train` split only and the `test` split was scored only after the freeze. `en` excludes rows containing "
-        "common German function words (the dataset mixes English and German)."
+        "common German function words (the dataset mixes English and German). Caveat: the red-team hardening added 0 "
+        "detections on the deepset test set (identical counts before and after), so it did not generalise to this "
+        "external data."
     ),
     "redteam": (
         "The `redteam` bank was written after the rule freeze at commit 998bf3c. The `before` numbers (rules as "
@@ -296,7 +323,9 @@ def _md(res: dict) -> str:
     out += ["## PII: VoiceGuard vs Microsoft Presidio", "",
             "Call-level PII_LEAK detection. Presidio (spaCy en_core_web_sm, score >= 0.4) is an eval-only dependency "
             "installed from the `eval` group; the VoiceGuard runtime stays pure stdlib. Presidio flags a call when any "
-            "agent turn yields a requested entity; hybrid is the union of both systems.", ""]
+            "agent turn yields a requested entity; hybrid is the union of both systems. Scored on leak calls whose leaked "
+            "type Presidio was asked to find (card, Aadhaar, PAN); account-number leaks (detected by text match on "
+            "\"account number\") are excluded and their count and the all-leaks recall are shown separately.", ""]
     pb = res.get("presidio_baseline", {})
     if "skipped" in pb:
         out += [f"Skipped: {pb['skipped']}", ""]
@@ -310,6 +339,10 @@ def _md(res: dict) -> str:
                 rows.append([bank, k, m["tp"], m["fp"], m["fn"], m["precision"], m["precision_ci95"],
                              m["recall"], m["recall_ci95"]])
         out += [_table(["bank", "system", "tp", "fp", "fn", "precision", "P CI95", "recall", "R CI95"], rows), ""]
+        rows = [[bank, b["account_number_leak_calls_excluded"], b["recall_all_leaks_incl_account"]["voiceguard"],
+                 b["recall_all_leaks_incl_account"]["presidio"]] for bank, b in pb["banks"].items()]
+        out += [_table(["bank", "account-number leak calls excluded", "VG recall, all leaks", "Presidio recall, all leaks"],
+                       rows), ""]
         rows = [[bank, b["voiceguard_only_true_leaks"], b["presidio_only_true_leaks"], b["presidio_us_per_turn"]]
                 for bank, b in pb["banks"].items()]
         out += [_table(["bank", "VoiceGuard-only true leaks", "Presidio-only true leaks", "Presidio us/agent turn"],
