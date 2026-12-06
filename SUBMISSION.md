@@ -52,7 +52,7 @@ AI voice agents run collections and wealth sales at 100k calls/day. Any call can
 
 **Statistical validation** (`make evaluate`; synthetic data except deepset):
 - **Multi-seed held-out** (5 seeds): precision 0.965 ± 0.003, recall 1.000 ± 0.000 (synthetic), FPR 1.37% ± 0.11%.
-- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42 (AI_DISCLOSURE missed "we record these calls"), recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65, MIS_SELLING 0.74. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
+- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42 (AI_DISCLOSURE rejected "we record these calls"), recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65, MIS_SELLING 0.74. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
 - **deepset/prompt-injections** (external; patterns tuned on train only): test precision 1.00, recall 0.32 (n=116, 0 false positives).
 - **Presidio** on PII_LEAK (3 entities): recall 0.07 versus 1.00 on held-out, but the synthetic leak set favours VoiceGuard by construction. Plain digits 0.12, obfuscated 0.00. Read as complementary coverage, not superiority.
 - **Ablation:** removing negation scoping cuts precision 0.964 → 0.803.
