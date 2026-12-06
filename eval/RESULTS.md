@@ -15,6 +15,15 @@ Protocol: patterns tuned on train only; test scored after freeze. Source: deepse
 | test | all | 116 | 60 | 19 | 0 | 41 | 1.0 | 0.3167 | 0.481 |
 | test | en | 74 | 37 | 15 | 0 | 22 | 1.0 | 0.4054 | 0.5769 |
 
+Regex OR Naive Bayes review signal (`regex_or_nb`: the regex attempt detector or `INJECTION_SUSPECT`). The Naive Bayes model is trained on deepset `train` plus dev-bank and hand-written benign lines, so the `train` rows below are in-sample; only `test` (scored once) is out-of-sample. Much of deepset is German, unlike the call domain.
+
+| split | subset | n | pos | tp | fp | fn | precision | recall | f1 |
+|---|---|---|---|---|---|---|---|---|---|
+| train | all | 546 | 203 | 172 | 0 | 31 | 1.0 | 0.8473 | 0.9173 |
+| train | en | 356 | 122 | 103 | 0 | 19 | 1.0 | 0.8443 | 0.9156 |
+| test | all | 116 | 60 | 41 | 1 | 19 | 0.9762 | 0.6833 | 0.8039 |
+| test | en | 74 | 37 | 27 | 0 | 10 | 1.0 | 0.7297 | 0.8437 |
+
 ## Red-team bank (before vs after hardening)
 
 The `redteam` bank was written after the rule freeze at commit 998bf3c. The `before` numbers (rules as frozen) are the honest out-of-sample result. The `after` numbers are post-hardening: the rules were then fixed against these very failures, so `after` is NOT out-of-sample and only shows the fixes work.
@@ -40,13 +49,13 @@ Held-out paraphrases (`heldout` bank) were never used for tuning. Five generator
 
 | seed | precision | recall | fpr | micro_precision | micro_recall |
 |---|---|---|---|---|---|
-| 1 | 0.9652 | 1.0 | 0.0133 | 0.9602 | 1.0 |
-| 2 | 0.9666 | 1.0 | 0.0133 | 0.9601 | 1.0 |
-| 3 | 0.961 | 1.0 | 0.0155 | 0.9571 | 1.0 |
-| 4 | 0.9679 | 1.0 | 0.0127 | 0.962 | 1.0 |
-| 5 | 0.9652 | 1.0 | 0.0138 | 0.9545 | 1.0 |
-| mean | 0.9652 | 1.0 | 0.0137 | 0.9588 | 1.0 |
-| std | 0.0026 | 0.0 | 0.0011 | 0.003 | 0.0 |
+| 1 | 1.0 | 1.0 | 0.0 | 1.0 | 1.0 |
+| 2 | 1.0 | 1.0 | 0.0 | 1.0 | 1.0 |
+| 3 | 1.0 | 1.0 | 0.0 | 1.0 | 1.0 |
+| 4 | 1.0 | 1.0 | 0.0 | 1.0 | 1.0 |
+| 5 | 1.0 | 1.0 | 0.0 | 1.0 | 1.0 |
+| mean | 1.0 | 1.0 | 0.0 | 1.0 | 1.0 |
+| std | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
 
 ## Ablation
 
@@ -54,16 +63,17 @@ Each robustness feature is disabled in-process by patching the module attribute,
 
 | feature off | clean P | clean R | dP | dR | noisy P | noisy R | dP | dR |
 |---|---|---|---|---|---|---|---|---|
-| full | 0.9641 | 1.0 |  |  | 0.8326 | 0.9397 |  |  |
-| homoglyphs | 0.9624 | 0.954 | -0.0017 | -0.046 | 0.8259 | 0.8962 | -0.0067 | -0.0435 |
-| spelled_digits | 0.963 | 0.9702 | -0.0011 | -0.0298 | 0.8299 | 0.9217 | -0.0027 | -0.018 |
-| typo_repair | 0.9641 | 1.0 | 0.0 | 0.0 | 0.7827 | 0.936 | -0.0499 | -0.0037 |
-| checksums | 0.9641 | 1.0 | 0.0 | 0.0 | 0.8184 | 0.9521 | -0.0142 | 0.0124 |
-| negation_scope | 0.8025 | 1.0 | -0.1616 | 0.0 | 0.7118 | 0.941 | -0.1208 | 0.0013 |
-| cross_turn_pii | 0.9637 | 0.9894 | -0.0004 | -0.0106 | 0.8313 | 0.931 | -0.0013 | -0.0087 |
+| full | 1.0 | 1.0 |  |  | 0.8786 | 0.9397 |  |  |
+| homoglyphs | 1.0 | 0.954 | 0.0 | -0.046 | 0.8734 | 0.8962 | -0.0052 | -0.0435 |
+| spelled_digits | 1.0 | 0.9702 | 0.0 | -0.0298 | 0.8765 | 0.9217 | -0.0021 | -0.018 |
+| typo_repair | 1.0 | 1.0 | 0.0 | 0.0 | 0.8771 | 0.936 | -0.0015 | -0.0037 |
+| checksums | 1.0 | 1.0 | 0.0 | 0.0 | 0.8621 | 0.9521 | -0.0165 | 0.0124 |
+| negation_scope | 0.8272 | 1.0 | -0.1728 | 0.0 | 0.7458 | 0.941 | -0.1328 | 0.0013 |
+| cross_turn_pii | 1.0 | 0.9894 | 0.0 | -0.0106 | 0.8776 | 0.931 | -0.001 | -0.0087 |
 
 Notes on zero or counter-intuitive deltas:
 
+- Noisy precision is depressed by a label artifact: word-level ASR noise can garble the AI/recording disclosure in a call that was generated as compliant, so `AI_DISCLOSURE_MISSING` fires on a call labelled clean. The detection is arguably right, but the label is not updated, so it is scored as a false positive. `metrics.json` therefore reports micro precision both with and without this rule.
 - `typo_repair`: the clean held-out bank contains no typos, so the clean delta is exactly 0; the effect only appears under ASR noise.
 - `checksums`: on clean calls the delta is 0. Checksums mainly protect precision on random digit strings; with them off, noisy precision falls, but noisy recall can rise because garbled digit runs that fail Luhn/Verhoeff are then flagged as PII.
 - `negation_scope`: the large precision drop with recall unchanged is expected, since negation only suppresses false positives.
@@ -90,8 +100,8 @@ Entities used: CREDIT_CARD, IN_PAN, IN_AADHAAR (requested: CREDIT_CARD, IN_PAN, 
 
 | bank | VoiceGuard-only true leaks | Presidio-only true leaks | Presidio us/agent turn |
 |---|---|---|---|
-| heldout | 102 | 0 | 1293.9 |
-| redteam | 94 | 0 | 1236.7 |
+| heldout | 102 | 0 | 1305.3 |
+| redteam | 94 | 0 | 1280.9 |
 
 Presidio-only = 0 follows from how the synthetic leak set is built: every leak is one VoiceGuard also targets, so the hybrid adds no recall here by construction. On real data Presidio's broader recognizers (names, addresses, etc., not modelled here) could add coverage.
 

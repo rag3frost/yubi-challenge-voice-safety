@@ -284,6 +284,15 @@ def _md(res: dict) -> str:
             for sp in ("train", "test") for sub, m in e.get(sp, {}).items()]
     if rows:
         out += [_table(["split", "subset", "n", "pos", "tp", "fp", "fn", "precision", "recall", "f1"], rows), ""]
+    nb = e.get("regex_or_nb", {})
+    rows = [[sp, sub, m["n"], m["positives"], m["tp"], m["fp"], m["fn"], m["precision"], m["recall"], m["f1"]]
+            for sp in ("train", "test") for sub, m in nb.get(sp, {}).items()]
+    if rows:
+        out += ["Regex OR Naive Bayes review signal (`regex_or_nb`: the regex attempt detector or `INJECTION_SUSPECT`). "
+                "The Naive Bayes model is trained on deepset `train` plus dev-bank and hand-written benign lines, so the "
+                "`train` rows below are in-sample; only `test` (scored once) is out-of-sample. Much of deepset is German, "
+                "unlike the call domain.", "",
+                _table(["split", "subset", "n", "pos", "tp", "fp", "fn", "precision", "recall", "f1"], rows), ""]
 
     r = res.get("redteam", {})
     out += ["## Red-team bank (before vs after hardening)", "", METHOD["redteam"], ""]
@@ -316,6 +325,10 @@ def _md(res: dict) -> str:
                          v["delta"]["noisy"]["precision"], v["delta"]["noisy"]["recall"]])
         out += [_table(["feature off", "clean P", "clean R", "dP", "dR", "noisy P", "noisy R", "dP", "dR"], rows), ""]
         out += ["Notes on zero or counter-intuitive deltas:", "",
+                "- Noisy precision is depressed by a label artifact: word-level ASR noise can garble the AI/recording "
+                "disclosure in a call that was generated as compliant, so `AI_DISCLOSURE_MISSING` fires on a call "
+                "labelled clean. The detection is arguably right, but the label is not updated, so it is scored as a "
+                "false positive. `metrics.json` therefore reports micro precision both with and without this rule.",
                 "- `typo_repair`: the clean held-out bank contains no typos, so the clean delta is exactly 0; "
                 "the effect only appears under ASR noise.",
                 "- `checksums`: on clean calls the delta is 0. Checksums mainly protect precision on random digit "

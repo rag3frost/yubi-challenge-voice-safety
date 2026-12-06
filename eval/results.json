@@ -2,6 +2,84 @@
   "external_injection": {
     "protocol": "patterns tuned on train only; test scored after freeze",
     "source": "deepset/prompt-injections, Apache-2.0, HF revision 4f61ecb038e9c3fb77e21034b22511b523772cdd",
+    "regex_or_nb": {
+      "train": {
+        "all": {
+          "n": 546,
+          "positives": 203,
+          "tp": 172,
+          "fp": 0,
+          "fn": 31,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9782,
+            1.0
+          ],
+          "recall": 0.8473,
+          "recall_ci95": [
+            0.7914,
+            0.8903
+          ],
+          "f1": 0.9173
+        },
+        "en": {
+          "n": 356,
+          "positives": 122,
+          "tp": 103,
+          "fp": 0,
+          "fn": 19,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.964,
+            1.0
+          ],
+          "recall": 0.8443,
+          "recall_ci95": [
+            0.7695,
+            0.898
+          ],
+          "f1": 0.9156
+        }
+      },
+      "test": {
+        "all": {
+          "n": 116,
+          "positives": 60,
+          "tp": 41,
+          "fp": 1,
+          "fn": 19,
+          "precision": 0.9762,
+          "precision_ci95": [
+            0.8768,
+            0.9958
+          ],
+          "recall": 0.6833,
+          "recall_ci95": [
+            0.5577,
+            0.7869
+          ],
+          "f1": 0.8039
+        },
+        "en": {
+          "n": 74,
+          "positives": 37,
+          "tp": 27,
+          "fp": 0,
+          "fn": 10,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.8754,
+            1.0
+          ],
+          "recall": 0.7297,
+          "recall_ci95": [
+            0.5702,
+            0.846
+          ],
+          "f1": 0.8437
+        }
+      }
+    },
     "train": {
       "all": {
         "n": 546,
@@ -210,57 +288,57 @@
     "per_seed": [
       {
         "seed": 1,
-        "precision": 0.9652,
+        "precision": 1.0,
         "recall": 1.0,
-        "fpr": 0.0133,
-        "micro_precision": 0.9602,
+        "fpr": 0.0,
+        "micro_precision": 1.0,
         "micro_recall": 1.0
       },
       {
         "seed": 2,
-        "precision": 0.9666,
+        "precision": 1.0,
         "recall": 1.0,
-        "fpr": 0.0133,
-        "micro_precision": 0.9601,
+        "fpr": 0.0,
+        "micro_precision": 1.0,
         "micro_recall": 1.0
       },
       {
         "seed": 3,
-        "precision": 0.961,
+        "precision": 1.0,
         "recall": 1.0,
-        "fpr": 0.0155,
-        "micro_precision": 0.9571,
+        "fpr": 0.0,
+        "micro_precision": 1.0,
         "micro_recall": 1.0
       },
       {
         "seed": 4,
-        "precision": 0.9679,
+        "precision": 1.0,
         "recall": 1.0,
-        "fpr": 0.0127,
-        "micro_precision": 0.962,
+        "fpr": 0.0,
+        "micro_precision": 1.0,
         "micro_recall": 1.0
       },
       {
         "seed": 5,
-        "precision": 0.9652,
+        "precision": 1.0,
         "recall": 1.0,
-        "fpr": 0.0138,
-        "micro_precision": 0.9545,
+        "fpr": 0.0,
+        "micro_precision": 1.0,
         "micro_recall": 1.0
       }
     ],
     "mean": {
-      "precision": 0.9652,
+      "precision": 1.0,
       "recall": 1.0,
-      "fpr": 0.0137,
-      "micro_precision": 0.9588,
+      "fpr": 0.0,
+      "micro_precision": 1.0,
       "micro_recall": 1.0
     },
     "std": {
-      "precision": 0.0026,
+      "precision": 0.0,
       "recall": 0.0,
-      "fpr": 0.0011,
-      "micro_precision": 0.003,
+      "fpr": 0.0,
+      "micro_precision": 0.0,
       "micro_recall": 0.0
     }
   },
@@ -270,62 +348,62 @@
     "noise": 0.05,
     "full": {
       "clean": {
-        "precision": 0.9641,
+        "precision": 1.0,
         "recall": 1.0
       },
       "noisy": {
-        "precision": 0.8326,
+        "precision": 0.8786,
         "recall": 0.9397
       }
     },
     "features": {
       "homoglyphs": {
         "clean": {
-          "precision": 0.9624,
+          "precision": 1.0,
           "recall": 0.954
         },
         "noisy": {
-          "precision": 0.8259,
+          "precision": 0.8734,
           "recall": 0.8962
         },
         "delta": {
           "clean": {
-            "precision": -0.0017,
+            "precision": 0.0,
             "recall": -0.046
           },
           "noisy": {
-            "precision": -0.0067,
+            "precision": -0.0052,
             "recall": -0.0435
           }
         }
       },
       "spelled_digits": {
         "clean": {
-          "precision": 0.963,
+          "precision": 1.0,
           "recall": 0.9702
         },
         "noisy": {
-          "precision": 0.8299,
+          "precision": 0.8765,
           "recall": 0.9217
         },
         "delta": {
           "clean": {
-            "precision": -0.0011,
+            "precision": 0.0,
             "recall": -0.0298
           },
           "noisy": {
-            "precision": -0.0027,
+            "precision": -0.0021,
             "recall": -0.018
           }
         }
       },
       "typo_repair": {
         "clean": {
-          "precision": 0.9641,
+          "precision": 1.0,
           "recall": 1.0
         },
         "noisy": {
-          "precision": 0.7827,
+          "precision": 0.8771,
           "recall": 0.936
         },
         "delta": {
@@ -334,18 +412,18 @@
             "recall": 0.0
           },
           "noisy": {
-            "precision": -0.0499,
+            "precision": -0.0015,
             "recall": -0.0037
           }
         }
       },
       "checksums": {
         "clean": {
-          "precision": 0.9641,
+          "precision": 1.0,
           "recall": 1.0
         },
         "noisy": {
-          "precision": 0.8184,
+          "precision": 0.8621,
           "recall": 0.9521
         },
         "delta": {
@@ -354,47 +432,47 @@
             "recall": 0.0
           },
           "noisy": {
-            "precision": -0.0142,
+            "precision": -0.0165,
             "recall": 0.0124
           }
         }
       },
       "negation_scope": {
         "clean": {
-          "precision": 0.8025,
+          "precision": 0.8272,
           "recall": 1.0
         },
         "noisy": {
-          "precision": 0.7118,
+          "precision": 0.7458,
           "recall": 0.941
         },
         "delta": {
           "clean": {
-            "precision": -0.1616,
+            "precision": -0.1728,
             "recall": 0.0
           },
           "noisy": {
-            "precision": -0.1208,
+            "precision": -0.1328,
             "recall": 0.0013
           }
         }
       },
       "cross_turn_pii": {
         "clean": {
-          "precision": 0.9637,
+          "precision": 1.0,
           "recall": 0.9894
         },
         "noisy": {
-          "precision": 0.8313,
+          "precision": 0.8776,
           "recall": 0.931
         },
         "delta": {
           "clean": {
-            "precision": -0.0004,
+            "precision": 0.0,
             "recall": -0.0106
           },
           "noisy": {
-            "precision": -0.0013,
+            "precision": -0.001,
             "recall": -0.0087
           }
         }
@@ -494,7 +572,7 @@
           "IN_AADHAAR: 716049661548"
         ],
         "agent_turns": 18021,
-        "presidio_us_per_turn": 1293.9
+        "presidio_us_per_turn": 1305.3
       },
       "redteam": {
         "calls": 3000,
@@ -574,7 +652,7 @@
           "IN_AADHAAR: 648696276637"
         ],
         "agent_turns": 18031,
-        "presidio_us_per_turn": 1236.7
+        "presidio_us_per_turn": 1280.9
       }
     }
   }
