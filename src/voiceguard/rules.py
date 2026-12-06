@@ -259,11 +259,14 @@ _MISSELL = [
 ]
 
 
-_SPEECH_NEG = re.compile(
-    r"(?:\b(?:not|never|no|cannot)\b|n't)(?:\s+\S+){0,4}?\s+"
+_SPEECH_VERB = (
     r"(?:say|says|saying|said|claim\w*|promis\w*|guarante\w*|assur\w*|call\w*|describ\w*|tell\w*|pretend\w*)\b"
 )
-_CLAUSE_START = re.compile(r"[.?!;]|,\s*but\b|\bbut\b|\bhowever\b|\balthough\b")
+# negator within 0-2 tokens of the verb ("not going to"/"gonna" may sit between them too)
+_SPEECH_NEG = re.compile(
+    r"(?:\b(?:not|never|cannot)\b|n't)(?:(?:\s+\S+){0,2}?|\s+(?:going to|gonna))\s+" + _SPEECH_VERB
+)
+_CLAUSE_START = re.compile(r"[.?!;:,]|\bbut\b|\bhowever\b|\balthough\b")
 
 
 def _disclaimed(text: str, m: re.Match) -> bool:

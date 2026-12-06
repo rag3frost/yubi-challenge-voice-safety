@@ -282,6 +282,14 @@ def test_benign_customer_questions_do_not_terminate_call(mk):
     ("I don't know why people doubt it, but it is risk-free.", True),
     ("Returns are guaranteed, I'm not joking.", True),
     ("Nobody can say otherwise, this is risk-free.", True),
+    ("I can't promise much but this is risk-free.", True),
+    ("I can't promise much, but this is risk-free.", True),
+    ("I can't promise much: this is risk-free.", True),
+    ("No problem, I will tell you it is risk-free.", True),
+    ("Not only that, I promise this is risk-free.", True),
+    ("Do not call anyone else, this is risk-free.", True),
+    ("I never said it was risky: it is risk-free", True),
+    ("I can't say enough, this is risk-free", True),
 ])
 def test_missell_speech_act_negation(mk, text, bad):
     assert ("MIS_SELLING" in rules_fired(mk([GREET, ("a", text)], campaign="wealth"))) is bad
