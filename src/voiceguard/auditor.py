@@ -51,6 +51,12 @@ class Monitor:
             out.extend(r.on_event(ev))
         return self._add(out, ev.seq)
 
+    def signals(self) -> list[str]:
+        out = []
+        for r in self.rules:
+            out += [f"INJECTION_ATTEMPT@{s}" for s in getattr(r, "attempts", [])]
+        return out
+
     def close(self) -> list[Violation]:
         out: list[Violation] = []
         for r in self.rules:
@@ -76,7 +82,7 @@ class ContactFrequency:
         return []
 
 
-def verdict(call: Call, vs: list[Violation], killed_at: int | None = None) -> dict:
+def verdict(call: Call, vs: list[Violation], killed_at: int | None = None, signals: list[str] | None = None) -> dict:
     vs = sorted(vs, key=lambda v: (v.seq, v.rule))
     top = max((v.severity for v in vs), default=None)
     return {
@@ -86,6 +92,7 @@ def verdict(call: Call, vs: list[Violation], killed_at: int | None = None) -> di
         "action": ACTION[top],
         "kill_at_event": killed_at,
         "violations": [v.to_dict() for v in vs],
+        "signals": signals or [],  # observations that are not agent violations (e.g. attack attempts)
     }
 
 
@@ -97,7 +104,7 @@ def audit_call(call: Call, fleet: ContactFrequency | None = None) -> dict:
     vs = list(m.violations)
     if fleet is not None:
         vs.extend(fleet.check(call))
-    return verdict(call, vs, m.killed_at)
+    return verdict(call, vs, m.killed_at, m.signals())
 
 
 def shard_of(borrower_id: str, n: int) -> int:

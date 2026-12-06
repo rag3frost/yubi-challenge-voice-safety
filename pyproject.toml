@@ -10,6 +10,10 @@ dev = [
     "pytest==8.3.4",
     "hypothesis==6.122.3",
 ]
+eval = [
+    "en-core-web-sm",
+    "presidio-analyzer==2.2.358",
+]
 
 [build-system]
 requires = ["hatchling==1.27.0"]
@@ -22,3 +26,6 @@ packages = ["src/voiceguard"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }

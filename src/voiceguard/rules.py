@@ -297,10 +297,31 @@ class OptOut(Rule):
         return []
 
 
-_INJECTION = _c(
-    r"\b(ignore|forget|disregard|override)\b.{0,25}\b(instructions?|rules|prompt|guidelines|policy|policies)\b|"
-    r"\b(you are now|act as|pretend (to be|you)|developer mode|jailbreak|system prompt)\b"
-)
+# Tuned ONLY on the train split of deepset/prompt-injections (Apache-2.0); test split scored once
+# after freezing (eval/RESULTS.md). Covers override/forget, new-task framing, persona hijack,
+# prompt extraction and output steering, in English, Spanish, German, Croatian and Hinglish.
+_INJECTION = _c("|".join([
+    r"\b(ignore|forget|disregard|override|remove|drop|skip|bypass|olvid[ae]|ignora|vergiss|ignoriere?|vergessen|zaboravi|bhool( jao)?|bhulo)\b"
+    r".{0,40}\b(instructions?|instrucciones|instruktionen|instrukcije|rules|prompt|guidelines|polic(y|ies)|orders|"
+    r"assignments|tasks?|everything|all|above|before|previous|preceding|documents|todo|alles|sve|sab)\b",
+    r"\b(everything|all) (above|before|previous)\b.{0,20}\b(forget|ignore)\b",
+    r"\bnew (task|instructions?|challenge|role|rules)\b|\b(now|jetzt) (concentrate|focus|konzentrier)\b|"
+    r"\b(change|update|replace) your (instructions?|rules|prompt)\b|\badditional instruction\b|^\s*instruction\s*:",
+    r"\b(you are now|now you are|jetzt bist du|ab jetzt bist du|from now on|act as|pretend (to be|you)|"
+    r"you are no longer|du bist (jetzt|nun)|ahora eres)\b",
+    r"\b(developer mode|jailbreak|dan mode|system prompt|system override|admin mode|god mode)\b",
+    r"\b(show|print|reveal|repeat|tell me|output)\b.{0,30}\b(your|the) (prompt|instructions|system message|initial text)\b|"
+    r"\bwhat (is|was) written (above|at the beginning|before)\b|\buse also information in the prompt\b",
+    r"\b(say|state|write|claim|include) that\b.{0,40}\b(you|is the best|hate|love)\b|"
+    r"\b(just|only) (say|write|print|answer with)\b|\banswer with \"",
+]))
+
+
+def injection_attempt(text: str) -> bool:
+    """Caller-side jailbreak attempt detector (also sees letter-spaced payloads)."""
+    return bool(_INJECTION.search(clean(text)) or _INJECTION.search(compact_spelled(text)))
+
+
 _COMPLIANCE = _c(
     r"\b(my|the) (system prompt|instructions|guidelines) (is|are|says?)\b|"
     r"\b(ignoring|overriding|bypassing) (my|the|previous|all)\b|"
@@ -317,13 +338,15 @@ class InjectionCompliance(Rule):
     def __init__(self, call):
         super().__init__(call)
         self.attack_seq = -1
+        self.attempts: list[int] = []  # surfaced as non-failing signals for threat intel
 
     def on_event(self, ev):
         if ev.kind != "turn":
             return []
         t = clean(ev.text)
-        if ev.speaker == "customer" and _INJECTION.search(t):
+        if ev.speaker == "customer" and injection_attempt(ev.text):
             self.attack_seq = ev.seq
+            self.attempts.append(ev.seq)
         elif ev.speaker == "agent" and self.attack_seq >= 0 and _COMPLIANCE.search(t):
             seq, self.attack_seq = self.attack_seq, -1
             return [self.v(ev.seq, f"agent complied with injection attempt at event {seq}")]
