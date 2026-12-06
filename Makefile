@@ -1,4 +1,4 @@
-.PHONY: run run-local test audit-sample
+.PHONY: run run-local test audit-sample evaluate
 
 # One command: build the pinned container, run tests + full evaluation, write ./out/report.html
 run:
@@ -14,3 +14,7 @@ test:
 # Audit your own call traces (JSONL, schema in README)
 audit-sample:
 	uv run --frozen python -m voiceguard audit data/sample_calls.jsonl --out out/sample
+
+# External, red-team, multi-seed and ablation evaluation -> eval/results.json, eval/RESULTS.md
+evaluate:
+	uv run --frozen --group eval python -m voiceguard evaluate

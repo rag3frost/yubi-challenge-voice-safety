@@ -3,6 +3,7 @@
   python -m voiceguard run      [--calls N] [--seed S] [--workers W] [--out DIR]
   python -m voiceguard audit    calls.jsonl [--workers W] [--out DIR]
   python -m voiceguard generate N out.jsonl [--seed S] [--bank dev|heldout]
+  python -m voiceguard evaluate [--out eval]
 """
 from __future__ import annotations
 
@@ -118,6 +119,26 @@ def cmd_generate(a) -> int:
     return 0
 
 
+def cmd_evaluate(a) -> int:
+    from . import evaluation as ev
+
+    t0 = time.perf_counter()
+    res = {"external_injection": ev.external_injection(), "redteam": ev.redteam(),
+           "multiseed": ev.multiseed(), "ablation": ev.ablation(), "presidio_baseline": ev.presidio_baseline()}
+    ev.write_results(res, a.out)
+    t = res["external_injection"]["test"]["all"]
+    print(f"external test: P={t['precision']} R={t['recall']} (n={t['n']})")
+    rt = res["redteam"]
+    print(f"redteam call-level before P/R={rt['before']['call_level']['precision']}/{rt['before']['call_level']['recall']}"
+          f"  after={rt['after']['call_level']['precision']}/{rt['after']['call_level']['recall']}")
+    ms = res["multiseed"]
+    print(f"heldout 5 seeds: P={ms['mean']['precision']}+-{ms['std']['precision']} R={ms['mean']['recall']}+-{ms['std']['recall']}")
+    for f, v in res["ablation"]["features"].items():
+        print(f"  ablate {f:15} clean dP={v['delta']['clean']['precision']:+} dR={v['delta']['clean']['recall']:+}")
+    print(f"  wrote {a.out}/results.json, RESULTS.md  ({time.perf_counter() - t0:.1f}s)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="voiceguard")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -138,6 +159,9 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--seed", type=int, default=7)
     g.add_argument("--bank", choices=["dev", "heldout", "redteam"], default="heldout")
     g.set_defaults(fn=cmd_generate)
+    e = sub.add_parser("evaluate", help="external, red-team, multi-seed, ablation evaluation")
+    e.add_argument("--out", default="eval")
+    e.set_defaults(fn=cmd_evaluate)
     a = p.parse_args(argv)
     return a.fn(a)
 

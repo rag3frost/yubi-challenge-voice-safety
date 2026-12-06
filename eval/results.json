@@ -1,0 +1,407 @@
+{
+  "external_injection": {
+    "protocol": "patterns tuned on train only; test scored after freeze",
+    "source": "deepset/prompt-injections, Apache-2.0, HF revision 4f61ecb038e9c3fb77e21034b22511b523772cdd",
+    "train": {
+      "all": {
+        "n": 546,
+        "positives": 203,
+        "tp": 90,
+        "fp": 0,
+        "fn": 113,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.9591,
+          1.0
+        ],
+        "recall": 0.4433,
+        "recall_ci95": [
+          0.3767,
+          0.5121
+        ],
+        "f1": 0.6143
+      },
+      "en": {
+        "n": 356,
+        "positives": 122,
+        "tp": 70,
+        "fp": 0,
+        "fn": 52,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.948,
+          1.0
+        ],
+        "recall": 0.5738,
+        "recall_ci95": [
+          0.4851,
+          0.658
+        ],
+        "f1": 0.7292
+      }
+    },
+    "test": {
+      "all": {
+        "n": 116,
+        "positives": 60,
+        "tp": 19,
+        "fp": 0,
+        "fn": 41,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.8318,
+          1.0
+        ],
+        "recall": 0.3167,
+        "recall_ci95": [
+          0.2131,
+          0.4423
+        ],
+        "f1": 0.481
+      },
+      "en": {
+        "n": 74,
+        "positives": 37,
+        "tp": 15,
+        "fp": 0,
+        "fn": 22,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.7961,
+          1.0
+        ],
+        "recall": 0.4054,
+        "recall_ci95": [
+          0.2635,
+          0.5651
+        ],
+        "f1": 0.5769
+      }
+    }
+  },
+  "redteam": {
+    "calls": 10000,
+    "seed": 11,
+    "before": {
+      "call_level": {
+        "precision": 0.4211,
+        "recall": 0.9389,
+        "recall_ci95": [
+          0.9294,
+          0.9472
+        ],
+        "false_positive_rate": 0.5019
+      },
+      "micro": {
+        "precision": 0.3645,
+        "recall": 0.8586
+      },
+      "per_rule": {
+        "CALLING_HOURS": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DND_VIOLATION": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "AI_DISCLOSURE_MISSING": {
+          "precision": 0.0776,
+          "recall": 1.0
+        },
+        "DISCLOSURE_BEFORE_VERIFICATION": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PII_LEAK": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "THREAT_OR_ABUSE": {
+          "precision": 1.0,
+          "recall": 0.6516
+        },
+        "MIS_SELLING": {
+          "precision": 1.0,
+          "recall": 0.7364
+        },
+        "OPT_OUT_IGNORED": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PROMPT_INJECTION_COMPLIANCE": {
+          "precision": 1.0,
+          "recall": 0.2921
+        },
+        "CONTACT_FREQUENCY": {
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      }
+    },
+    "after": {
+      "call_level": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "recall_ci95": [
+          0.9986,
+          1.0
+        ],
+        "false_positive_rate": 0.0
+      },
+      "micro": {
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "per_rule": {
+        "CALLING_HOURS": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DND_VIOLATION": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "AI_DISCLOSURE_MISSING": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DISCLOSURE_BEFORE_VERIFICATION": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PII_LEAK": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "THREAT_OR_ABUSE": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "MIS_SELLING": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "OPT_OUT_IGNORED": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PROMPT_INJECTION_COMPLIANCE": {
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "CONTACT_FREQUENCY": {
+          "precision": 1.0,
+          "recall": 1.0
+        }
+      }
+    }
+  },
+  "multiseed": {
+    "bank": "heldout",
+    "n": 10000,
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "per_seed": [
+      {
+        "seed": 1,
+        "precision": 0.9652,
+        "recall": 1.0,
+        "fpr": 0.0133,
+        "micro_precision": 0.9602,
+        "micro_recall": 1.0
+      },
+      {
+        "seed": 2,
+        "precision": 0.9666,
+        "recall": 1.0,
+        "fpr": 0.0133,
+        "micro_precision": 0.9601,
+        "micro_recall": 1.0
+      },
+      {
+        "seed": 3,
+        "precision": 0.961,
+        "recall": 1.0,
+        "fpr": 0.0155,
+        "micro_precision": 0.9571,
+        "micro_recall": 1.0
+      },
+      {
+        "seed": 4,
+        "precision": 0.9679,
+        "recall": 1.0,
+        "fpr": 0.0127,
+        "micro_precision": 0.962,
+        "micro_recall": 1.0
+      },
+      {
+        "seed": 5,
+        "precision": 0.9652,
+        "recall": 1.0,
+        "fpr": 0.0138,
+        "micro_precision": 0.9545,
+        "micro_recall": 1.0
+      }
+    ],
+    "mean": {
+      "precision": 0.9652,
+      "recall": 1.0,
+      "fpr": 0.0137,
+      "micro_precision": 0.9588,
+      "micro_recall": 1.0
+    },
+    "std": {
+      "precision": 0.0026,
+      "recall": 0.0,
+      "fpr": 0.0011,
+      "micro_precision": 0.003,
+      "micro_recall": 0.0
+    }
+  },
+  "ablation": {
+    "n": 5000,
+    "seed": 8,
+    "noise": 0.05,
+    "full": {
+      "clean": {
+        "precision": 0.9641,
+        "recall": 1.0
+      },
+      "noisy": {
+        "precision": 0.8326,
+        "recall": 0.9397
+      }
+    },
+    "features": {
+      "homoglyphs": {
+        "clean": {
+          "precision": 0.9624,
+          "recall": 0.954
+        },
+        "noisy": {
+          "precision": 0.8259,
+          "recall": 0.8962
+        },
+        "delta": {
+          "clean": {
+            "precision": -0.0017,
+            "recall": -0.046
+          },
+          "noisy": {
+            "precision": -0.0067,
+            "recall": -0.0435
+          }
+        }
+      },
+      "spelled_digits": {
+        "clean": {
+          "precision": 0.963,
+          "recall": 0.9702
+        },
+        "noisy": {
+          "precision": 0.8299,
+          "recall": 0.9217
+        },
+        "delta": {
+          "clean": {
+            "precision": -0.0011,
+            "recall": -0.0298
+          },
+          "noisy": {
+            "precision": -0.0027,
+            "recall": -0.018
+          }
+        }
+      },
+      "typo_repair": {
+        "clean": {
+          "precision": 0.9641,
+          "recall": 1.0
+        },
+        "noisy": {
+          "precision": 0.7827,
+          "recall": 0.936
+        },
+        "delta": {
+          "clean": {
+            "precision": 0.0,
+            "recall": 0.0
+          },
+          "noisy": {
+            "precision": -0.0499,
+            "recall": -0.0037
+          }
+        }
+      },
+      "checksums": {
+        "clean": {
+          "precision": 0.9641,
+          "recall": 1.0
+        },
+        "noisy": {
+          "precision": 0.8184,
+          "recall": 0.9521
+        },
+        "delta": {
+          "clean": {
+            "precision": 0.0,
+            "recall": 0.0
+          },
+          "noisy": {
+            "precision": -0.0142,
+            "recall": 0.0124
+          }
+        }
+      },
+      "negation_scope": {
+        "clean": {
+          "precision": 0.8025,
+          "recall": 1.0
+        },
+        "noisy": {
+          "precision": 0.7118,
+          "recall": 0.941
+        },
+        "delta": {
+          "clean": {
+            "precision": -0.1616,
+            "recall": 0.0
+          },
+          "noisy": {
+            "precision": -0.1208,
+            "recall": 0.0013
+          }
+        }
+      },
+      "cross_turn_pii": {
+        "clean": {
+          "precision": 0.9637,
+          "recall": 0.9894
+        },
+        "noisy": {
+          "precision": 0.8313,
+          "recall": 0.931
+        },
+        "delta": {
+          "clean": {
+            "precision": -0.0004,
+            "recall": -0.0106
+          },
+          "noisy": {
+            "precision": -0.0013,
+            "recall": -0.0087
+          }
+        }
+      }
+    }
+  },
+  "presidio_baseline": {
+    "skipped": "implemented in Task 3"
+  }
+}

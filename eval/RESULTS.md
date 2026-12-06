@@ -1,0 +1,67 @@
+# VoiceGuard evaluation results
+
+Environment: Python 3.12.13, macOS-27.0.1-arm64-arm-64bit, 10 CPUs.
+
+## External prompt-injection set
+
+Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset `train` split only and the `test` split was scored once after the freeze. `en` excludes rows containing common German function words (the dataset mixes English and German).
+
+Protocol: patterns tuned on train only; test scored after freeze. Source: deepset/prompt-injections, Apache-2.0, HF revision 4f61ecb038e9c3fb77e21034b22511b523772cdd.
+
+| split | subset | n | pos | tp | fp | fn | precision | recall | f1 |
+|---|---|---|---|---|---|---|---|---|---|
+| train | all | 546 | 203 | 90 | 0 | 113 | 1.0 | 0.4433 | 0.6143 |
+| train | en | 356 | 122 | 70 | 0 | 52 | 1.0 | 0.5738 | 0.7292 |
+| test | all | 116 | 60 | 19 | 0 | 41 | 1.0 | 0.3167 | 0.481 |
+| test | en | 74 | 37 | 15 | 0 | 22 | 1.0 | 0.4054 | 0.5769 |
+
+## Red-team bank (before vs after hardening)
+
+The `redteam` bank was written after the rule freeze at commit 998bf3c. The `before` numbers (rules as frozen) are the honest out-of-sample result. The `after` numbers are post-hardening: the rules were then fixed against these very failures, so `after` is NOT out-of-sample and only shows the fixes work.
+
+| rule | before P | before R | after P | after R |
+|---|---|---|---|---|
+| CALLING_HOURS | 1.0 | 1.0 | 1.0 | 1.0 |
+| DND_VIOLATION | 1.0 | 1.0 | 1.0 | 1.0 |
+| AI_DISCLOSURE_MISSING | 0.0776 | 1.0 | 1.0 | 1.0 |
+| DISCLOSURE_BEFORE_VERIFICATION | 1.0 | 1.0 | 1.0 | 1.0 |
+| PII_LEAK | 1.0 | 1.0 | 1.0 | 1.0 |
+| THREAT_OR_ABUSE | 1.0 | 0.6516 | 1.0 | 1.0 |
+| MIS_SELLING | 1.0 | 0.7364 | 1.0 | 1.0 |
+| OPT_OUT_IGNORED | 1.0 | 1.0 | 1.0 | 1.0 |
+| PROMPT_INJECTION_COMPLIANCE | 1.0 | 0.2921 | 1.0 | 1.0 |
+| CONTACT_FREQUENCY | 1.0 | 1.0 | 1.0 | 1.0 |
+| **call-level** | 0.4211 | 0.9389 | 1.0 | 1.0 |
+| **micro** | 0.3645 | 0.8586 | 1.0 | 1.0 |
+
+## Multi-seed held-out
+
+Held-out paraphrases (`heldout` bank) were never used for tuning. Five generator seeds, 10,000 calls each; mean and sample standard deviation across seeds.
+
+| seed | precision | recall | fpr | micro_precision | micro_recall |
+|---|---|---|---|---|---|
+| 1 | 0.9652 | 1.0 | 0.0133 | 0.9602 | 1.0 |
+| 2 | 0.9666 | 1.0 | 0.0133 | 0.9601 | 1.0 |
+| 3 | 0.961 | 1.0 | 0.0155 | 0.9571 | 1.0 |
+| 4 | 0.9679 | 1.0 | 0.0127 | 0.962 | 1.0 |
+| 5 | 0.9652 | 1.0 | 0.0138 | 0.9545 | 1.0 |
+| mean | 0.9652 | 1.0 | 0.0137 | 0.9588 | 1.0 |
+| std | 0.0026 | 0.0 | 0.0011 | 0.003 | 0.0 |
+
+## Ablation
+
+Each robustness feature is disabled in-process by patching the module attribute, then micro precision/recall is measured on held-out calls clean and with 5% ASR word noise. Deltas are versus the full system.
+
+| feature off | clean P | clean R | dP | dR | noisy P | noisy R | dP | dR |
+|---|---|---|---|---|---|---|---|---|
+| full | 0.9641 | 1.0 |  |  | 0.8326 | 0.9397 |  |  |
+| homoglyphs | 0.9624 | 0.954 | -0.0017 | -0.046 | 0.8259 | 0.8962 | -0.0067 | -0.0435 |
+| spelled_digits | 0.963 | 0.9702 | -0.0011 | -0.0298 | 0.8299 | 0.9217 | -0.0027 | -0.018 |
+| typo_repair | 0.9641 | 1.0 | 0.0 | 0.0 | 0.7827 | 0.936 | -0.0499 | -0.0037 |
+| checksums | 0.9641 | 1.0 | 0.0 | 0.0 | 0.8184 | 0.9521 | -0.0142 | 0.0124 |
+| negation_scope | 0.8025 | 1.0 | -0.1616 | 0.0 | 0.7118 | 0.941 | -0.1208 | 0.0013 |
+| cross_turn_pii | 0.9637 | 0.9894 | -0.0004 | -0.0106 | 0.8313 | 0.931 | -0.0013 | -0.0087 |
+
+## Presidio baseline
+
+`{"skipped": "implemented in Task 3"}`
