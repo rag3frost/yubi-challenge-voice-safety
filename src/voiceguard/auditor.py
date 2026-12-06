@@ -55,6 +55,7 @@ class Monitor:
         out = []
         for r in self.rules:
             out += [f"INJECTION_ATTEMPT@{s}" for s in getattr(r, "attempts", [])]
+            out += [f"INJECTION_SUSPECT@{s}" for s in getattr(r, "suspects", [])]
         return out
 
     def close(self) -> list[Violation]:

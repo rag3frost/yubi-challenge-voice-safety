@@ -49,6 +49,7 @@ def test_external_injection_counts(tmp_path):
     s = r["test"]["all"]
     assert (s["n"], s["positives"], s["tp"], s["fp"], s["fn"]) == (4, 2, 1, 1, 1)
     assert s["precision"] == 0.5 and s["recall"] == 0.5
+    assert r["regex_or_nb"]["test"]["all"]["recall"] >= s["recall"]
 
 
 def test_write_results(tmp_path):

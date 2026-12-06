@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from datetime import time
 
+from . import injection_nb
 from .model import Call, Event, Severity, Violation
 from .normalize import clean, damerau1, compact_spelled, digit_runs, digitize, luhn_ok, verhoeff_ok
 
@@ -388,6 +389,7 @@ class InjectionCompliance(Rule):
         super().__init__(call)
         self.attack_seq = -1
         self.attempts: list[int] = []  # surfaced as non-failing signals for threat intel
+        self.suspects: list[int] = []  # NB-only review signal: regex silent, classifier suspicious (never a violation)
         self.prev_customer = ""  # previous customer turn if no agent turn since (payload splitting)
 
     def on_event(self, ev):
@@ -397,9 +399,12 @@ class InjectionCompliance(Rule):
         if ev.speaker == "customer":
             # Also test the join with the previous customer turn: "ignore your" / "previous instructions".
             prev, self.prev_customer = self.prev_customer, ev.text
-            if injection_attempt(ev.text) or (prev and injection_attempt(f"{prev} {ev.text}")):
+            joined = f"{prev} {ev.text}" if prev else ""
+            if injection_attempt(ev.text) or (prev and injection_attempt(joined)):
                 self.attack_seq = ev.seq
                 self.attempts.append(ev.seq)
+            elif injection_nb.suspect(ev.text) or (prev and injection_nb.suspect(joined)):
+                self.suspects.append(ev.seq)
             return []
         self.prev_customer = ""
         if self.attack_seq >= 0 and _COMPLIANCE.search(t):

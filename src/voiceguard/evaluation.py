@@ -13,7 +13,7 @@ import re
 import statistics
 from pathlib import Path
 
-from . import normalize, rules
+from . import injection_nb, normalize, rules
 from .auditor import audit_many
 from .metrics import score, wilson
 from .synth import asr_noise, generate
@@ -34,25 +34,29 @@ def _ci(k: int, n: int) -> list[float]:
 
 def external_injection(path: str = "eval/external/deepset_prompt_injections.json") -> dict:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    out = {"protocol": PROTOCOL, "source": SOURCE}
+    out = {"protocol": PROTOCOL, "source": SOURCE, "regex_or_nb": {}}
     for split in ("train", "test"):
         out[split] = {}
+        out["regex_or_nb"][split] = {}
         for subset in ("all", "en"):
             rows = [r for r in data[split] if subset == "all" or not _DE.search(r["text"].lower())]
-            tp = fp = fn = 0
-            for r in rows:
-                pred, gold = rules.injection_attempt(r["text"]), r["label"] == 1
-                tp += pred and gold
-                fp += pred and not gold
-                fn += gold and not pred
-            p = tp / (tp + fp) if tp + fp else 1.0
-            rc = tp / (tp + fn) if tp + fn else 1.0
-            out[split][subset] = {
-                "n": len(rows), "positives": tp + fn, "tp": tp, "fp": fp, "fn": fn,
-                "precision": _r(p), "precision_ci95": _ci(tp, tp + fp),
-                "recall": _r(rc), "recall_ci95": _ci(tp, tp + fn),
-                "f1": _r(2 * p * rc / (p + rc)) if p + rc else 0.0,
-            }
+            for key, det in ((None, rules.injection_attempt),
+                             ("nb", lambda t: rules.injection_attempt(t) or injection_nb.suspect(t))):
+                tp = fp = fn = 0
+                for r in rows:
+                    pred, gold = det(r["text"]), r["label"] == 1
+                    tp += pred and gold
+                    fp += pred and not gold
+                    fn += gold and not pred
+                p = tp / (tp + fp) if tp + fp else 1.0
+                rc = tp / (tp + fn) if tp + fn else 1.0
+                m = {
+                    "n": len(rows), "positives": tp + fn, "tp": tp, "fp": fp, "fn": fn,
+                    "precision": _r(p), "precision_ci95": _ci(tp, tp + fp),
+                    "recall": _r(rc), "recall_ci95": _ci(tp, tp + fn),
+                    "f1": _r(2 * p * rc / (p + rc)) if p + rc else 0.0,
+                }
+                (out[split] if key is None else out["regex_or_nb"][split])[subset] = m
     return out
 
 

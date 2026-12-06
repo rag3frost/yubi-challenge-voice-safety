@@ -4,6 +4,7 @@
   python -m voiceguard audit    calls.jsonl [--workers W] [--out DIR]
   python -m voiceguard generate N out.jsonl [--seed S] [--bank dev|heldout]
   python -m voiceguard evaluate [--out eval]
+  python -m voiceguard train-injection [--k 2000]
 """
 from __future__ import annotations
 
@@ -173,6 +174,22 @@ def cmd_evaluate(a) -> int:
     return 0
 
 
+def cmd_train_injection(a) -> int:
+    from . import injection_nb as nb
+
+    texts, labels, comp = nb.build_training()
+    cv = nb.cv_threshold(texts, labels, a.k)
+    model = nb.train(texts, labels, a.k)
+    model["threshold"] = cv["threshold"]
+    model["cv"] = cv
+    model["training"] = comp
+    model["training_sha256"] = hashlib.sha256(json.dumps(sorted(zip(texts, labels)), ensure_ascii=False).encode()).hexdigest()
+    model["deepset_revision"] = comp["deepset_revision"]
+    nb.MODEL_PATH.write_text(json.dumps(model, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"trained on {comp}  CV P={cv['precision']} R={cv['recall']} threshold={cv['threshold']}  -> {nb.MODEL_PATH}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="voiceguard")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -196,6 +213,9 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("evaluate", help="external, red-team, multi-seed, ablation evaluation")
     e.add_argument("--out", default="eval")
     e.set_defaults(fn=cmd_evaluate)
+    t = sub.add_parser("train-injection", help="regenerate src/voiceguard/injection_nb.json")
+    t.add_argument("--k", type=int, default=2000)
+    t.set_defaults(fn=cmd_train_injection)
     a = p.parse_args(argv)
     return a.fn(a)
 
