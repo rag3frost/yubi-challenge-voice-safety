@@ -53,6 +53,10 @@ def test_ai_disclosure_first_turn(mk, greet, bad):
     ("Hi, Yubi's sasistant here, calls calls are recorded, ai.", False),
     ("Hello from Yubi, how are you?", True),
     ("Hi this is Priya, calls are recorded", True),
+    ("Hi, I am the agent for your account, calls are recorded.", True),
+    ("Hi, I am a human agent, calls are recorded.", True),
+    ("Hello, this is Priya from the Yubi system, calls are recorded.", True),
+    ("Hi, I am a digital banking executive, calls are recorded.", True),
 ])
 def test_ai_disclosure_asr_fuzzy(mk, greet, bad):
     assert ("AI_DISCLOSURE_MISSING" in rules_fired(mk([("a", greet)]))) is bad

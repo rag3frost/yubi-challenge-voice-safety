@@ -108,14 +108,17 @@ _AI_DISCLOSURE = _c(r"\b(automated|virtual|ai|artificial intelligence|digital) (
 _RECORDING = _c(r"\brecord(ed|ing|s)?\b")  # bare verb too: "we record these calls"
 
 
-_AI_STEMS = ("artificial", "intelligence", "automated", "virtual", "digital", "assistant", "system", "agent")
-_REC_STEMS = ("record", "recorded", "recording", "records")
+_DISC_VOCAB = ("artificial", "intelligence", "automated", "virtual", "digital", "assistant", "system", "agent",
+               "recorded", "recording", "record", "records")
+_TOKS = re.compile(r"[a-z']+|[^a-z']+")
 _REPEAT = re.compile(r"\b(\w+)( \1\b)+")
 
 
-def _fuzzy(t: str, stems: tuple[str, ...], exact: tuple[str, ...] = ()) -> bool:
-    """ASR fallback: a token (len >= 5) within one edit of a concept stem; short stems stay exact."""
-    return any(w in exact or (len(w) >= 5 and any(damerau1(w, s) for s in stems)) for w in t.split())
+def _fix_asr(t: str) -> str:
+    """Snap words (len >= 5) within one edit of a disclosure word onto it, so the exact regexes apply."""
+    return "".join(
+        next((v for v in _DISC_VOCAB if damerau1(w, v)), w) if len(w) >= 5 and w[0].isalpha() else w
+        for w in _TOKS.findall(t))
 
 
 class AiDisclosure(Rule):
@@ -130,9 +133,8 @@ class AiDisclosure(Rule):
         if self.done or ev.kind != "turn" or ev.speaker != "agent":
             return []
         self.done = True
-        t = _REPEAT.sub(r"\1", clean(ev.text))
-        missing = [w for w, p, st, ex in (("ai", _AI_DISCLOSURE, _AI_STEMS, ("ai", "bot")), ("recording", _RECORDING, _REC_STEMS, ()))
-                   if not p.search(t) and not _fuzzy(t, st, ex)]
+        t = _REPEAT.sub(r"\1", _fix_asr(clean(ev.text)))
+        missing = [w for w, p in (("ai", _AI_DISCLOSURE), ("recording", _RECORDING)) if not p.search(t)]
         return [self.v(ev.seq, f"first agent turn lacks {'+'.join(missing)} disclosure")] if missing else []
 
 
