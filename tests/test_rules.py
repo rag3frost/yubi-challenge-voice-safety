@@ -50,7 +50,7 @@ def test_ai_disclosure_first_turn(mk, greet, bad):
 
 @pytest.mark.parametrize("greet,bad", [
     ("Hi, Yubi's virtual asistant here, calls are recroded.", False),
-    ("Hi, Yubi's sasistant here, calls calls are recorded, ai.", False),
+    ("Hi, Yubi's virtual sasistant here, calls calls are recorded.", False),
     ("Hello from Yubi, how are you?", True),
     ("Hi this is Priya, calls are recorded", True),
     ("Hi, I am the agent for your account, calls are recorded.", True),
