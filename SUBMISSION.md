@@ -10,9 +10,9 @@ AI voice agents run collections and wealth sales at 100k calls/day. Any call can
 ## 2. Solution Approach
 1. A call is an event stream: transcript turns plus the agent's **tool calls** (`verify_identity`, `disclose_account`, `end_call`).
 2. A live monitor checks 10 policy rules turn by turn. The first CRITICAL hit triggers `terminate_and_escalate` at that event.
-3. Each verdict maps to an action (`pass`, `sample_review`, `escalate_review` or `terminate`) and a review queue.
+3. Each verdict maps to an action (`pass`, `sample_review`, `escalate_review`, `terminate`) and a review queue.
 
-**Trade-off:** deterministic rules over structured tool logs, not an LLM judge: reproducible, regulator-explainable, microsecond-fast. The cost is paraphrase coverage, measured below.
+**Trade-off:** deterministic rules over structured tool logs, not an LLM judge: reproducible, regulator-explainable, microsecond-fast. The cost is paraphrase coverage.
 
 ## 3. User Interface
 `out/report.html`: severity tiles, per-rule precision/recall with CIs, and the critical review queue with evidence.
@@ -34,9 +34,8 @@ AI voice agents run collections and wealth sales at 100k calls/day. Any call can
 - Zero missed CRITICAL violations on held-out data.
 
 **Adversarial cases:**
-- Homoglyph and conditional threats, impostor relatives, split card numbers, refused and obeyed jailbreaks, NRI time zones at 08:00/19:00, out-of-order events.
+- Homoglyph and conditional threats, impostor relatives, split card numbers, refused and obeyed jailbreaks, NRI time zones, out-of-order events.
 
-**Hard negatives:** "fixed income", "card ending 4421", ticket numbers, "we never contact your family".
 
 ## 6. Empirical Benchmarks
 **Setup:** Apple M5 (10 cores), Python 3.12.13, 4 workers, seed 7. Data: 2×20,000 synthetic calls, 30% violations, 25% hard negatives. Rules were written against a *dev* phrase bank; results use a disjoint *held-out* bank.
@@ -45,19 +44,19 @@ AI voice agents run collections and wealth sales at 100k calls/day. Any call can
 |---|---|
 | Call-level recall / precision / FPR | 1.000 / 0.965 / 1.4% |
 | Recall per rule | 1.000 for all 10 (lowest 95% CI bound 0.94, n=60) |
-| Throughput | 8.9k calls/s on 4 cores, about 7,700× the 100k/day need |
-| Per-event latency | p50 27 µs, p99 77 µs |
+| Throughput | 9.2k calls/s on 4 cores, about 8,000× the 100k/day need |
+| Per-event latency | p50 21 µs, p99 78 µs |
 
 **ASR noise:** micro precision/recall fall from 0.96/1.00 clean to 0.55/0.79 at 20% word error.
 
 **Statistical validation** (`make evaluate`; synthetic data except deepset):
 - **Multi-seed held-out** (5 seeds): precision 0.965 ± 0.003, recall 1.000 ± 0.000 (synthetic), FPR 1.37% ± 0.11%.
-- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42 (AI_DISCLOSURE rejected "we record these calls"), recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65, MIS_SELLING 0.74. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
-- **deepset/prompt-injections** (external; patterns tuned on train only): test precision 1.00, recall 0.32 (n=116, 0 false positives).
-- **Presidio** on PII_LEAK (3 entities): recall 0.07 versus 1.00 on held-out, but the synthetic leak set favours VoiceGuard by construction. Plain digits 0.12, obfuscated 0.00. Read as complementary coverage, not superiority.
+- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42, recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
+- **deepset/prompt-injections** (external; patterns tuned on train only): test precision 1.00, recall 0.32 (n=116, 0 false positives). The red-team hardening added 0 detections on the deepset test set.
+- **Presidio** on PII_LEAK, scored on card/Aadhaar/PAN leaks only (its 3 entities; account-number leaks excluded): recall 0.08 versus 1.00 on held-out (0.07 over all leaks). Plain digits 0.17, obfuscated 0.00. The synthetic leak set favours VoiceGuard by construction: complementary coverage, not superiority.
 - **Ablation:** removing negation scoping cuts precision 0.964 → 0.803.
 
-**Caveat:** this shows generalisation to new phrasing, not real call-centre data.
+**Caveat:** new phrasing only, not real call-centre data.
 
 ## 7. Trade-Offs & Scalability Limits
 - Regex trades paraphrase coverage for speed and auditability. The deepset recall of 0.32 shows the gap on unseen attacks.

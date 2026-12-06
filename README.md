@@ -86,7 +86,7 @@ re-sequenced by timestamp.
 
 ## Tests
 
-`make test` runs 93 tests (the same count with the optional `eval` dependency group installed): per-rule edge cases and hard negatives (`tests/test_rules.py`) and system
+`make test` runs 101 tests (the same count with the optional `eval` dependency group installed): per-rule edge cases and hard negatives (`tests/test_rules.py`) and system
 invariants with Hypothesis fuzzing (`tests/test_invariants.py`). The invariants are conservation,
 determinism across worker/shard counts, idempotent re-delivery, streaming ≡ batch with no look-ahead,
 kill-switch correctness, severity monotonicity, crash-freedom on arbitrary JSON, the fleet frequency
@@ -105,7 +105,7 @@ bound, and zero missed CRITICAL violations on held-out data.
 | Multi-seed held-out (5 seeds, mean ± sd) | precision 0.965 ± 0.003, recall 1.000 ± 0.000, FPR 0.0137 ± 0.0011 |
 | Ablation, largest effect | negation scoping off: clean micro precision 0.964 → 0.803 (-0.16) |
 | Ablation, recall | homoglyphs off: clean micro recall 1.000 → 0.954 (-0.046) |
-| PII_LEAK recall, held-out: VoiceGuard vs Presidio | 1.00 vs 0.07 (plain digits 1.00 vs 0.12; obfuscated 1.00 vs 0.00) |
+| PII_LEAK recall, held-out: VoiceGuard vs Presidio, on card/Aadhaar/PAN leaks (n=111) | 1.00 vs 0.08 (plain digits 1.00 vs 0.17; obfuscated 1.00 vs 0.00); over all leaks incl. 32 account-number leaks Presidio was not asked to find: 1.00 vs 0.07 |
 
 Caveats:
 
@@ -115,6 +115,8 @@ Caveats:
 - The Presidio leak set is synthetic and built around obfuscations VoiceGuard handles, so it favours VoiceGuard
   by construction. Presidio ran with 3 entities only. Treat the result as complementary coverage, not superiority.
 - The prompt-injection patterns are high precision but low recall on real-world injections (deepset test recall 0.32).
+  The red-team hardening added 0 detections on the deepset test set (identical counts before and after), so it did
+  not generalise to that external data.
 
 ## Threat model: MITRE ATLAS mapping
 

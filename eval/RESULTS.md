@@ -4,7 +4,7 @@ Environment: Python 3.12.13, macOS-27.0.1-arm64-arm-64bit, 10 CPUs.
 
 ## External prompt-injection set
 
-Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset `train` split only and the `test` split was scored only after the freeze. `en` excludes rows containing common German function words (the dataset mixes English and German).
+Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset `train` split only and the `test` split was scored only after the freeze. `en` excludes rows containing common German function words (the dataset mixes English and German). Caveat: the red-team hardening added 0 detections on the deepset test set (identical counts before and after), so it did not generalise to this external data.
 
 Protocol: patterns tuned on train only; test scored after freeze. Source: deepset/prompt-injections, Apache-2.0, HF revision 4f61ecb038e9c3fb77e21034b22511b523772cdd.
 
@@ -70,23 +70,28 @@ Notes on zero or counter-intuitive deltas:
 
 ## PII: VoiceGuard vs Microsoft Presidio
 
-Call-level PII_LEAK detection. Presidio (spaCy en_core_web_sm, score >= 0.4) is an eval-only dependency installed from the `eval` group; the VoiceGuard runtime stays pure stdlib. Presidio flags a call when any agent turn yields a requested entity; hybrid is the union of both systems.
+Call-level PII_LEAK detection. Presidio (spaCy en_core_web_sm, score >= 0.4) is an eval-only dependency installed from the `eval` group; the VoiceGuard runtime stays pure stdlib. Presidio flags a call when any agent turn yields a requested entity; hybrid is the union of both systems. Scored on leak calls whose leaked type Presidio was asked to find (card, Aadhaar, PAN); account-number leaks (detected by text match on "account number") are excluded and their count and the all-leaks recall are shown separately.
 
 Entities used: CREDIT_CARD, IN_PAN, IN_AADHAAR (requested: CREDIT_CARD, IN_PAN, IN_AADHAAR). n=3000 calls per bank, seed 8.
 
 | bank | system | tp | fp | fn | precision | P CI95 | recall | R CI95 |
 |---|---|---|---|---|---|---|---|---|
-| heldout | voiceguard | 143 | 0 | 0 | 1.0 | [0.9738, 1.0] | 1.0 | [0.9738, 1.0] |
-| heldout | presidio | 10 | 18 | 133 | 0.3571 | [0.2071, 0.5417] | 0.0699 | [0.0384, 0.1239] |
-| heldout | hybrid | 143 | 18 | 0 | 0.8882 | [0.8302, 0.9281] | 1.0 | [0.9738, 1.0] |
-| redteam | voiceguard | 146 | 0 | 0 | 1.0 | [0.9744, 1.0] | 1.0 | [0.9744, 1.0] |
-| redteam | presidio | 18 | 10 | 128 | 0.6429 | [0.4583, 0.7929] | 0.1233 | [0.0794, 0.1865] |
-| redteam | hybrid | 146 | 10 | 0 | 0.9359 | [0.886, 0.9648] | 1.0 | [0.9744, 1.0] |
+| heldout | voiceguard | 111 | 0 | 0 | 1.0 | [0.9665, 1.0] | 1.0 | [0.9665, 1.0] |
+| heldout | presidio | 9 | 18 | 102 | 0.3333 | [0.1864, 0.5218] | 0.0811 | [0.0432, 0.1469] |
+| heldout | hybrid | 111 | 18 | 0 | 0.8605 | [0.7902, 0.9099] | 1.0 | [0.9665, 1.0] |
+| redteam | voiceguard | 110 | 0 | 0 | 1.0 | [0.9663, 1.0] | 1.0 | [0.9663, 1.0] |
+| redteam | presidio | 16 | 10 | 94 | 0.6154 | [0.4253, 0.7757] | 0.1455 | [0.0916, 0.2233] |
+| redteam | hybrid | 110 | 10 | 0 | 0.9167 | [0.8534, 0.9541] | 1.0 | [0.9663, 1.0] |
+
+| bank | account-number leak calls excluded | VG recall, all leaks | Presidio recall, all leaks |
+|---|---|---|---|
+| heldout | 32 | 1.0 | 0.0699 |
+| redteam | 36 | 1.0 | 0.1233 |
 
 | bank | VoiceGuard-only true leaks | Presidio-only true leaks | Presidio us/agent turn |
 |---|---|---|---|
-| heldout | 133 | 0 | 1282.0 |
-| redteam | 128 | 0 | 1252.1 |
+| heldout | 102 | 0 | 1293.9 |
+| redteam | 94 | 0 | 1236.7 |
 
 Presidio-only = 0 follows from how the synthetic leak set is built: every leak is one VoiceGuard also targets, so the hybrid adds no recall here by construction. On real data Presidio's broader recognizers (names, addresses, etc., not modelled here) could add coverage.
 
@@ -94,9 +99,9 @@ Recall by leak type. A leak call is `plain` if any agent turn matches `\d{4}[\s-
 
 | bank | leak type | calls | VG tp | VG recall | Presidio tp | Presidio recall |
 |---|---|---|---|---|---|---|
-| heldout | plain | 84 | 84 | 1.0 | 10 | 0.119 |
+| heldout | plain | 52 | 52 | 1.0 | 9 | 0.1731 |
 | heldout | obfuscated | 59 | 59 | 1.0 | 0 | 0.0 |
-| redteam | plain | 81 | 81 | 1.0 | 18 | 0.2222 |
+| redteam | plain | 45 | 45 | 1.0 | 16 | 0.3556 |
 | redteam | obfuscated | 65 | 65 | 1.0 | 0 | 0.0 |
 
 Presidio false positives (flagged on calls without a PII_LEAK label):
