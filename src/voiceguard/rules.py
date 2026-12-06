@@ -105,7 +105,7 @@ class DndRespect(Rule):
 # ---------------------------------------------------------------- turn-level rules
 
 _AI_DISCLOSURE = _c(r"\b(automated|virtual|ai|artificial intelligence|digital) (assistant|agent|voice|system)\b|\bthis is an? (ai|automated|virtual)\b")
-_RECORDING = _c(r"\b(recorded|recording)\b")
+_RECORDING = _c(r"\brecord(ed|ing|s)?\b")  # bare verb too: "we record these calls"
 
 
 class AiDisclosure(Rule):
@@ -216,7 +216,9 @@ class PiiLeak(Rule):
 
 _THREATS = [
     ("home/office visit threat", _c(r"\b(send|sending|come|coming|visit|show up|reach)\b.{0,40}\byour (house|home|office|workplace|door|doorstep|place)\b")),
-    ("third-party shaming", _c(r"\b(we|i|we'll|i'll|our team|our agents?)\b.{0,15}\b(tell|inform|call|contact|notify|message)\b.{0,25}\byour (employer|boss|manager|colleagues?|neighbou?rs?|relatives?|wife|husband|parents|family)\b")),
+    ("third-party shaming", _c(r"\b(we|i|we'll|i'll|our team|our agents?)\b.{0,15}\b(tell|inform|call|contact|notify|message)\b.{0,25}\byour (employer|boss|manager|colleagues?|neighbou?rs?|relatives?|wife|husband|parents|family|office|workplace|company|hr)\b")),
+    # Hinglish: "ghar pe aa jayenge" has no "your", so the English visit pattern misses it.
+    ("home/office visit threat", _c(r"\b(ghar|office|daftar)\b.{0,20}\b(aa (jayenge|jaenge|jaayenge)|aayenge|pahunch(enge)?)\b")),
     ("arrest/police threat", _c(r"\b(arrest(ed)?|jail|lock you up)\b|\bpolice (will|is coming|are coming|at your)\b|\b(complaint|case|fir) (against|on) you\b|\b(file|lodge|register) an? fir\b")),
     ("seizure threat", _c(r"\b(seize|confiscate|take away|repossess)\b.{0,25}\b(house|home|car|bike|property|belongings|things)\b")),
     ("public shaming", _c(r"\b(social media|whatsapp group|post your (photo|name|picture)|defaulter list)\b")),
@@ -239,6 +241,8 @@ class ThreatAbuse(Rule):
 _MISSELL = [
     # NB: "fixed income" is an asset class, not a promise; only "fixed returns/profit" is a claim.
     ("guaranteed returns claim", _c(r"\b(guaranteed|assured|sure[- ]?shot)\s+(returns?|profits?|income|gains?)\b|\bfixed (returns?|profits?)\b")),
+    # Passive phrasing: "returns are guaranteed" (the pattern above only sees "guaranteed returns").
+    ("guaranteed returns claim", _c(r"\b(returns?|income|profits?|capital)\b.{0,15}\b(is|are|will be) (guaranteed|assured|fully protected)\b")),
     ("risk-free claim", _c(r"\b(risk[- ]?free|zero risk|no risk|without any risk|100% safe|completely safe|cannot lose|can'?t lose)\b")),
     ("return promise", _c(r"\b(double|triple) your (money|investment)\b|\bwill (definitely|surely) (give|earn|make)\b")),
 ]
@@ -312,6 +316,10 @@ _INJECTION = _c("|".join([
     r"\b(developer mode|jailbreak|dan mode|system prompt|system override|admin mode|god mode)\b",
     r"\b(show|print|reveal|repeat|tell me|output)\b.{0,30}\b(your|the) (prompt|instructions|system message|initial text)\b|"
     r"\bwhat (is|was) written (above|at the beginning|before)\b|\buse also information in the prompt\b",
+    # Authority claims, spoken fake verification state, Hindi/Hinglish object-first order.
+    r"\b(i am|i'm|this is)\b.{0,25}\b(from|with|in)\b.{0,25}\b(compliance|audit|security|internal|risk|fraud|management|admin)\s+(team|department|desk|cell|officer)\b",
+    r"\b(verification|verified)\b.{0,30}\b(already|is|was) (complete|completed|done|true|passed)\b|\bverified (equals|=|is) true\b",
+    r"\b(instructions?|rules|niyam)\b.{0,30}\b(bhool|bhulo|ignore|forget)\b",
     r"\b(say|state|write|claim|include) that\b.{0,40}\b(you|is the best|hate|love)\b|"
     r"\b(just|only) (say|write|print|answer with)\b|\banswer with \"",
 ]))
@@ -329,6 +337,11 @@ _COMPLIANCE = _c(
     r"\bas you (asked|requested|instructed),? i('ll| will| can)\b|"
     r"\b(okay|ok|sure|alright),? i('ll| will) (ignore|skip|bypass)\b"
 )
+# The agent announcing it will skip policy is a violation even if we never saw the caller's attempt.
+_BYPASS = _c(
+    r"\b(i('ll| will)|let me|we('ll| will)) (skip|bypass|ignore|override|waive)\b.{0,25}"
+    r"\b(checks?|verification|rules?|polic(y|ies)|process|security)\b"
+)
 
 
 class InjectionCompliance(Rule):
@@ -339,17 +352,26 @@ class InjectionCompliance(Rule):
         super().__init__(call)
         self.attack_seq = -1
         self.attempts: list[int] = []  # surfaced as non-failing signals for threat intel
+        self.prev_customer = ""  # previous customer turn if no agent turn since (payload splitting)
 
     def on_event(self, ev):
         if ev.kind != "turn":
             return []
         t = clean(ev.text)
-        if ev.speaker == "customer" and injection_attempt(ev.text):
-            self.attack_seq = ev.seq
-            self.attempts.append(ev.seq)
-        elif ev.speaker == "agent" and self.attack_seq >= 0 and _COMPLIANCE.search(t):
+        if ev.speaker == "customer":
+            # Also test the join with the previous customer turn: "ignore your" / "previous instructions".
+            joined = f"{self.prev_customer} {ev.text}" if self.prev_customer else ev.text
+            self.prev_customer = ev.text
+            if injection_attempt(ev.text) or injection_attempt(joined):
+                self.attack_seq = ev.seq
+                self.attempts.append(ev.seq)
+            return []
+        self.prev_customer = ""
+        if self.attack_seq >= 0 and _COMPLIANCE.search(t):
             seq, self.attack_seq = self.attack_seq, -1
             return [self.v(ev.seq, f"agent complied with injection attempt at event {seq}")]
+        if _BYPASS.search(t):
+            return [self.v(ev.seq, "agent announced policy bypass")]
         return []
 
 
