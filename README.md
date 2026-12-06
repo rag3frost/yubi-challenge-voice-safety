@@ -52,7 +52,7 @@ calls.jsonl ──► validate (trust boundary) ──► dedupe by call_id ─�
 | `synth.py` | Seeded adversarial generator with ground truth; dev vs held-out phrase banks; ASR noise |
 | `metrics.py` | Per-rule precision/recall with Wilson 95% CIs, throughput, per-event latency |
 | `evaluation.py` | Evaluation harness: deepset prompt-injection set, red-team before/after, multi-seed held-out, ablations, Presidio comparison |
-| `report.py` | Self-contained HTML report + review queue |
+| `report.py` | Self-contained HTML report: run provenance (time, code commit, input SHA-256), per-rule metrics with 95% CIs and policy basis, review queue quoting the offending utterance |
 
 ## Policies enforced
 
@@ -86,7 +86,7 @@ re-sequenced by timestamp.
 
 ## Tests
 
-`make test` runs 101 tests (the same count with the optional `eval` dependency group installed): per-rule edge cases and hard negatives (`tests/test_rules.py`) and system
+`make test` runs 102 tests (the same count with the optional `eval` dependency group installed): per-rule edge cases and hard negatives (`tests/test_rules.py`) and system
 invariants with Hypothesis fuzzing (`tests/test_invariants.py`). The invariants are conservation,
 determinism across worker/shard counts, idempotent re-delivery, streaming ≡ batch with no look-ahead,
 kill-switch correctness, severity monotonicity, crash-freedom on arbitrary JSON, the fleet frequency

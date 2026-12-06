@@ -14,6 +14,10 @@ COPY src ./src
 COPY tests ./tests
 COPY data ./data
 
+# Code version for the report's provenance block (no .git inside the image).
+ARG VOICEGUARD_COMMIT=unknown
+ENV VOICEGUARD_COMMIT=$VOICEGUARD_COMMIT
+
 RUN useradd --create-home --uid 10001 app && mkdir -p /app/out && chown app /app/out
 USER app
 

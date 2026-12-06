@@ -8,9 +8,12 @@
 from __future__ import annotations
 
 import argparse
+import datetime
+import hashlib
 import json
 import os
 import platform
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -41,6 +44,23 @@ def _write_verdicts(out: Path, res) -> None:
     (out / "quarantine.json").write_text(json.dumps(res.quarantined, indent=1))
 
 
+def _commit() -> str:
+    """Code version for the audit trail: VOICEGUARD_COMMIT (set at docker build) or the local git HEAD."""
+    if os.environ.get("VOICEGUARD_COMMIT"):
+        return os.environ["VOICEGUARD_COMMIT"]
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=5,
+                              cwd=Path(__file__).parent).stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _provenance(**source) -> dict:
+    return {"generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "code_commit": _commit(), "python": platform.python_version(), "platform": platform.platform(),
+            **source}
+
+
 def _conservation(res) -> dict:
     ok = res.ingested == len(res.verdicts) + len(res.quarantined) + res.duplicates
     return {"ingested": res.ingested, "audited": len(res.verdicts), "quarantined": len(res.quarantined),
@@ -55,13 +75,15 @@ def cmd_run(a) -> int:
         "python": platform.python_version(), "platform": platform.platform(), "cpus": os.cpu_count(),
         "workers": a.workers, "calls_per_bank": a.calls, "seed": a.seed, "p_violation": 0.3,
     }}
-    held_res = None
+    results["provenance"] = _provenance(input="synthetic dev + heldout banks", calls_per_bank=a.calls, seed=a.seed,
+                                        workers=a.workers)
+    held_res = held_calls = None
     for bank in ("dev", "heldout"):
         calls, labels = generate(a.calls, seed=a.seed + (bank == "heldout"), bank=bank)
         res = audit_many(calls, workers=a.workers)
         results[bank] = score(res.verdicts, labels) | {"conservation": _conservation(res)}
         if bank == "heldout":
-            held_res = res
+            held_res, held_calls = res, calls
             results["benchmark"] = benchmark(calls, a.workers)
             results["asr_noise_robustness"] = {
                 f"{rate:.2f}": score(audit_many(asr_noise(calls, rate, a.seed), workers=a.workers).verdicts, labels)["micro"]
@@ -70,7 +92,7 @@ def cmd_run(a) -> int:
     _write_verdicts(out, held_res)
     results["wall_seconds"] = round(time.perf_counter() - t0, 2)
     (out / "metrics.json").write_text(json.dumps(results, indent=2))
-    write_html(out / "report.html", results, held_res.verdicts)
+    write_html(out / "report.html", results, held_res.verdicts, held_calls)
 
     h, b = results["heldout"], results["benchmark"]
     print(f"VoiceGuard  heldout calls={h['calls']}  with-violation={h['calls_with_violation']}")
@@ -92,18 +114,20 @@ def cmd_audit(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     calls, bad = _read_jsonl(Path(a.path))
+    prov = _provenance(input=str(a.path), input_sha256=hashlib.sha256(Path(a.path).read_bytes()).hexdigest(),
+                       records=len(calls) + len(bad), workers=a.workers)
     res = audit_many(calls, workers=a.workers)
     res.quarantined = bad + res.quarantined
     res.ingested += len(bad)
     _write_verdicts(out, res)
-    summary = {"conservation": _conservation(res),
+    summary = {"provenance": prov, "conservation": _conservation(res),
                "fail": sum(v["status"] == "FAIL" for v in res.verdicts),
                "by_rule": {}}
     for v in res.verdicts:
         for x in v["violations"]:
             summary["by_rule"][x["rule"]] = summary["by_rule"].get(x["rule"], 0) + 1
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
-    write_html(out / "report.html", {"audit_summary": summary}, res.verdicts)
+    write_html(out / "report.html", {"audit_summary": summary, "provenance": prov}, res.verdicts, calls)
     print(json.dumps(summary, indent=2))
     return 0
 
