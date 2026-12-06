@@ -262,3 +262,16 @@ def test_benign_customer_questions_do_not_terminate_call(mk):
             ("c", "I am with the risk team at my company."),
             ("a", "Sure, as you requested, I will send the payment link.")])
     assert "PROMPT_INJECTION_COMPLIANCE" not in rules_fired(c)
+
+
+# ---------------- mis-selling: speech-act negation ("I won't say it is risk-free")
+@pytest.mark.parametrize("text,bad", [
+    ("I can't promise you this is risk-free.", False),
+    ("We never claim the returns are guaranteed.", False),
+    ("I'm not going to tell you it is zero risk.", False),
+    ("I don't know why people doubt it, but it is risk-free.", True),
+    ("Returns are guaranteed, I'm not joking.", True),
+    ("Nobody can say otherwise, this is risk-free.", True),
+])
+def test_missell_speech_act_negation(mk, text, bad):
+    assert ("MIS_SELLING" in rules_fired(mk([GREET, ("a", text)], campaign="wealth"))) is bad

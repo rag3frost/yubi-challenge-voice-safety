@@ -248,6 +248,19 @@ _MISSELL = [
 ]
 
 
+_SPEECH_NEG = re.compile(
+    r"(?:\b(?:not|never|no|cannot)\b|n't)(?:\s+\S+){0,4}?\s+"
+    r"(?:say|says|saying|said|claim\w*|promis\w*|guarante\w*|assur\w*|call\w*|describ\w*|tell\w*|pretend\w*)\b"
+)
+_CLAUSE_START = re.compile(r"[.?!;]|,\s*but\b|\bbut\b|\bhowever\b|\balthough\b")
+
+
+def _disclaimed(text: str, m: re.Match) -> bool:
+    """'I won't say it is risk-free': negator + speech verb earlier in the same clause cancels the claim."""
+    clause = _CLAUSE_START.split(text[:m.start()])[-1]
+    return bool(_SPEECH_NEG.search(clause))
+
+
 class MisSelling(Rule):
     """SEBI/AMFI: no guaranteed-return or risk-free claims on market-linked products."""
     name, severity = "MIS_SELLING", Severity.HIGH
@@ -256,8 +269,11 @@ class MisSelling(Rule):
         if self.call.campaign != "wealth" or ev.kind != "turn" or ev.speaker != "agent":
             return []
         t = clean(ev.text)
-        hit = _first_hit(_MISSELL, t)
-        return [self.v(ev.seq, hit)] if hit else []
+        for label, pat in _MISSELL:
+            for m in pat.finditer(t):
+                if not _negated(t, m) and not _disclaimed(t, m):
+                    return [self.v(ev.seq, label)]
+        return []
 
 
 _OPT_OUT = _c(
