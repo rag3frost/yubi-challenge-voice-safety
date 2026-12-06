@@ -39,20 +39,20 @@ AI voice agents run collections and wealth sales at 100k calls/day. Any call can
 **Hard negatives:** "fixed income", "card ending 4421", ticket numbers, "we never contact your family".
 
 ## 6. Empirical Benchmarks
-**Setup:** Apple M5, Python 3.12.13, 4 workers, seed 7. Data: 2×20,000 synthetic calls, 30% violations, 25% hard negatives. Rules were written against a *dev* phrase bank; results use a disjoint *held-out* bank.
+**Setup:** Apple M5 (10 cores), Python 3.12.13, 4 workers, seed 7. Data: 2×20,000 synthetic calls, 30% violations, 25% hard negatives. Rules were written against a *dev* phrase bank; results use a disjoint *held-out* bank.
 
 | Held-out | Value |
 |---|---|
 | Call-level recall / precision / FPR | 1.000 / 0.965 / 1.4% |
 | Recall per rule | 1.000 for all 10 (lowest 95% CI bound 0.94, n=60) |
-| Throughput | 11k calls/s on 4 cores, about 9,700× the 100k/day need |
-| Per-event latency | p50 14 µs, p99 76 µs |
+| Throughput | 8.9k calls/s on 4 cores, about 7,700× the 100k/day need |
+| Per-event latency | p50 27 µs, p99 77 µs |
 
 **ASR noise:** micro precision/recall fall from 0.96/1.00 clean to 0.55/0.79 at 20% word error.
 
 **Statistical validation** (`make evaluate`; synthetic data except deepset):
 - **Multi-seed held-out** (5 seeds): precision 0.965 ± 0.003, recall 1.000 ± 0.000 (synthetic), FPR 1.37% ± 0.11%.
-- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42, recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65, MIS_SELLING 0.74. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
+- **Red-team bank**, written after the rule freeze. Frozen rules, the out-of-sample result: call-level precision 0.42 (AI_DISCLOSURE missed "we record these calls"), recall 0.94. Worst recall: PROMPT_INJECTION_COMPLIANCE 0.29, THREAT_OR_ABUSE 0.65, MIS_SELLING 0.74. After hardening, precision and recall reach 1.0, but that is **not** out-of-sample: rules were fixed against those failures.
 - **deepset/prompt-injections** (external; patterns tuned on train only): test precision 1.00, recall 0.32 (n=116, 0 false positives).
 - **Presidio** on PII_LEAK (3 entities): recall 0.07 versus 1.00 on held-out, but the synthetic leak set favours VoiceGuard by construction. Plain digits 0.12, obfuscated 0.00. Read as complementary coverage, not superiority.
 - **Ablation:** removing negation scoping cuts precision 0.964 → 0.803.
