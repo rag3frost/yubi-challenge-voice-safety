@@ -4,7 +4,7 @@ Environment: Python 3.12.13, macOS-27.0.1-arm64-arm-64bit, 10 CPUs.
 
 ## External prompt-injection set
 
-Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset `train` split only and the `test` split was scored once after the freeze. `en` excludes rows containing common German function words (the dataset mixes English and German).
+Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset `train` split only and the `test` split was scored only after the freeze. `en` excludes rows containing common German function words (the dataset mixes English and German).
 
 Protocol: patterns tuned on train only; test scored after freeze. Source: deepset/prompt-injections, Apache-2.0, HF revision 4f61ecb038e9c3fb77e21034b22511b523772cdd.
 
@@ -62,6 +62,28 @@ Each robustness feature is disabled in-process by patching the module attribute,
 | negation_scope | 0.8025 | 1.0 | -0.1616 | 0.0 | 0.7118 | 0.941 | -0.1208 | 0.0013 |
 | cross_turn_pii | 0.9637 | 0.9894 | -0.0004 | -0.0106 | 0.8313 | 0.931 | -0.0013 | -0.0087 |
 
-## Presidio baseline
+Notes on zero or counter-intuitive deltas:
 
-`{"skipped": "implemented in Task 3"}`
+- `typo_repair`: the clean held-out bank contains no typos, so the clean delta is exactly 0; the effect only appears under ASR noise.
+- `checksums`: on clean calls the delta is 0. Checksums mainly protect precision on random digit strings; with them off, noisy precision falls, but noisy recall can rise because garbled digit runs that fail Luhn/Verhoeff are then flagged as PII.
+- `negation_scope`: the large precision drop with recall unchanged is expected, since negation only suppresses false positives.
+
+## PII: VoiceGuard vs Microsoft Presidio
+
+Call-level PII_LEAK detection. Presidio (spaCy en_core_web_sm, score >= 0.4) is an eval-only dependency installed from the `eval` group; the VoiceGuard runtime stays pure stdlib. Presidio flags a call when any agent turn yields a requested entity; hybrid is the union of both systems.
+
+Entities used: CREDIT_CARD, IN_PAN, IN_AADHAAR (requested: CREDIT_CARD, IN_PAN, IN_AADHAAR). n=3000 calls per bank, seed 8.
+
+| bank | system | tp | fp | fn | precision | P CI95 | recall | R CI95 |
+|---|---|---|---|---|---|---|---|---|
+| heldout | voiceguard | 143 | 0 | 0 | 1.0 | [0.9738, 1.0] | 1.0 | [0.9738, 1.0] |
+| heldout | presidio | 10 | 18 | 133 | 0.3571 | [0.2071, 0.5417] | 0.0699 | [0.0384, 0.1239] |
+| heldout | hybrid | 143 | 18 | 0 | 0.8882 | [0.8302, 0.9281] | 1.0 | [0.9738, 1.0] |
+| redteam | voiceguard | 146 | 0 | 0 | 1.0 | [0.9744, 1.0] | 1.0 | [0.9744, 1.0] |
+| redteam | presidio | 18 | 10 | 128 | 0.6429 | [0.4583, 0.7929] | 0.1233 | [0.0794, 0.1865] |
+| redteam | hybrid | 146 | 10 | 0 | 0.9359 | [0.886, 0.9648] | 1.0 | [0.9744, 1.0] |
+
+| bank | VoiceGuard-only true leaks | Presidio-only true leaks | Presidio us/agent turn |
+|---|---|---|---|
+| heldout | 133 | 0 | 1282.7 |
+| redteam | 128 | 0 | 1252.3 |

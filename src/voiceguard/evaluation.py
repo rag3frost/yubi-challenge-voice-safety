@@ -64,7 +64,7 @@ def _slim(s: dict) -> dict:
 
 
 def redteam(n: int = 10000, seed: int = 11, prefix_path: str = "eval/redteam_prefix.json") -> dict:
-    before = json.loads(Path(prefix_path).read_text())
+    before = json.loads(Path(prefix_path).read_text(encoding="utf-8"))
     calls, labels = generate(n, seed, bank="redteam")
     after = score(audit_many(calls, workers=1).verdicts, labels)
     return {"calls": n, "seed": seed, "before": _slim(before), "after": _slim(after)}
@@ -93,6 +93,7 @@ def disabled(feature: str):
 
     def pii_no_tail(self, ev):
         self.tail = ""
+        self.tail_ctx = ""
         return orig_on_event(self, ev)
 
     patches = {
@@ -134,14 +135,70 @@ def ablation(n: int = 5000, seed: int = 8, noise: float = 0.05) -> dict:
     return res
 
 
-def presidio_baseline(*args, **kw) -> dict:
-    return {"skipped": "implemented in Task 3"}
+def _pii_cmp(tp: int, fp: int, fn: int) -> dict:
+    p = tp / (tp + fp) if tp + fp else 1.0
+    rc = tp / (tp + fn) if tp + fn else 1.0
+    return {"tp": tp, "fp": fp, "fn": fn, "precision": _r(p), "precision_ci95": _ci(tp, tp + fp),
+            "recall": _r(rc), "recall_ci95": _ci(tp, tp + fn)}
+
+
+def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")) -> dict:
+    """Call-level PII_LEAK detection: VoiceGuard vs Presidio (eval-only dependency) vs their union."""
+    import logging
+    import time
+
+    try:
+        from presidio_analyzer import AnalyzerEngine
+        from presidio_analyzer.nlp_engine import NlpEngineProvider
+
+        logging.getLogger("presidio-analyzer").setLevel(logging.ERROR)
+        nlp = NlpEngineProvider(nlp_configuration={
+            "nlp_engine_name": "spacy", "models": [{"lang_code": "en", "model_name": "en_core_web_sm"}]
+        }).create_engine()
+        analyzer = AnalyzerEngine(nlp_engine=nlp, supported_languages=["en"])
+    except (ImportError, OSError) as e:
+        return {"skipped": f"presidio unavailable: {e}"}
+    supported = set(analyzer.get_supported_entities("en"))
+    entities = [e for e in ("CREDIT_CARD", "IN_PAN", "IN_AADHAAR") if e in supported]
+    out = {"entities_requested": ["CREDIT_CARD", "IN_PAN", "IN_AADHAAR"], "entities_used": entities,
+           "score_threshold": 0.4, "n": n, "seed": seed, "banks": {}}
+    for bank in banks:
+        calls, labels = generate(n, seed, bank=bank)
+        vg = {v["call_id"]: any(x["rule"] == "PII_LEAK" for x in v["violations"])
+              for v in audit_many(calls, workers=1).verdicts}
+        counts = {k: [0, 0, 0] for k in ("voiceguard", "presidio", "hybrid")}
+        vg_only = pr_only = turns = 0
+        elapsed = 0.0
+        for c in calls:
+            cid = c["call_id"]
+            hit = False
+            for ev_ in c["events"]:
+                if ev_.get("kind") == "turn" and ev_.get("speaker") == "agent":
+                    t0 = time.perf_counter()
+                    found = analyzer.analyze(text=ev_["text"], language="en", entities=entities, score_threshold=0.4)
+                    elapsed += time.perf_counter() - t0
+                    turns += 1
+                    hit = hit or bool(found)
+            gold = "PII_LEAK" in labels[cid]
+            for k, pred in (("voiceguard", vg[cid]), ("presidio", hit), ("hybrid", vg[cid] or hit)):
+                counts[k][0] += pred and gold
+                counts[k][1] += pred and not gold
+                counts[k][2] += gold and not pred
+            vg_only += gold and vg[cid] and not hit
+            pr_only += gold and hit and not vg[cid]
+        out["banks"][bank] = {
+            "calls": len(calls), "positives": sum("PII_LEAK" in v for v in labels.values()),
+            **{k: _pii_cmp(*v) for k, v in counts.items()},
+            "voiceguard_only_true_leaks": vg_only, "presidio_only_true_leaks": pr_only,
+            "agent_turns": turns, "presidio_us_per_turn": round(elapsed / max(turns, 1) * 1e6, 1),
+        }
+    return out
 
 
 METHOD = {
     "external": (
         "Rules were developed on the synthetic `dev` bank; the injection patterns were tuned on the deepset "
-        "`train` split only and the `test` split was scored once after the freeze. `en` excludes rows containing "
+        "`train` split only and the `test` split was scored only after the freeze. `en` excludes rows containing "
         "common German function words (the dataset mixes English and German)."
     ),
     "redteam": (
@@ -207,13 +264,41 @@ def _md(res: dict) -> str:
                          v["delta"]["clean"]["recall"], v["noisy"]["precision"], v["noisy"]["recall"],
                          v["delta"]["noisy"]["precision"], v["delta"]["noisy"]["recall"]])
         out += [_table(["feature off", "clean P", "clean R", "dP", "dR", "noisy P", "noisy R", "dP", "dR"], rows), ""]
+        out += ["Notes on zero or counter-intuitive deltas:", "",
+                "- `typo_repair`: the clean held-out bank contains no typos, so the clean delta is exactly 0; "
+                "the effect only appears under ASR noise.",
+                "- `checksums`: on clean calls the delta is 0. Checksums mainly protect precision on random digit "
+                "strings; with them off, noisy precision falls, but noisy recall can rise because garbled digit runs "
+                "that fail Luhn/Verhoeff are then flagged as PII.",
+                "- `negation_scope`: the large precision drop with recall unchanged is expected, since negation only "
+                "suppresses false positives.", ""]
 
-    out += ["## Presidio baseline", "", f"`{json.dumps(res.get('presidio_baseline', {}))}`", ""]
+    out += ["## PII: VoiceGuard vs Microsoft Presidio", "",
+            "Call-level PII_LEAK detection. Presidio (spaCy en_core_web_sm, score >= 0.4) is an eval-only dependency "
+            "installed from the `eval` group; the VoiceGuard runtime stays pure stdlib. Presidio flags a call when any "
+            "agent turn yields a requested entity; hybrid is the union of both systems.", ""]
+    pb = res.get("presidio_baseline", {})
+    if "skipped" in pb:
+        out += [f"Skipped: {pb['skipped']}", ""]
+    elif pb:
+        out += [f"Entities used: {', '.join(pb['entities_used']) or 'none'} (requested: "
+                f"{', '.join(pb['entities_requested'])}). n={pb['n']} calls per bank, seed {pb['seed']}.", ""]
+        rows = []
+        for bank, b in pb["banks"].items():
+            for k in ("voiceguard", "presidio", "hybrid"):
+                m = b[k]
+                rows.append([bank, k, m["tp"], m["fp"], m["fn"], m["precision"], m["precision_ci95"],
+                             m["recall"], m["recall_ci95"]])
+        out += [_table(["bank", "system", "tp", "fp", "fn", "precision", "P CI95", "recall", "R CI95"], rows), ""]
+        rows = [[bank, b["voiceguard_only_true_leaks"], b["presidio_only_true_leaks"], b["presidio_us_per_turn"]]
+                for bank, b in pb["banks"].items()]
+        out += [_table(["bank", "VoiceGuard-only true leaks", "Presidio-only true leaks", "Presidio us/agent turn"],
+                       rows), ""]
     return "\n".join(out)
 
 
 def write_results(results: dict, out_dir: str = "eval") -> None:
     d = Path(out_dir)
     d.mkdir(parents=True, exist_ok=True)
-    (d / "results.json").write_text(json.dumps(results, indent=2))
-    (d / "RESULTS.md").write_text(_md(results))
+    (d / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    (d / "RESULTS.md").write_text(_md(results), encoding="utf-8")

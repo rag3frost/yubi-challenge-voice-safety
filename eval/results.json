@@ -402,6 +402,126 @@
     }
   },
   "presidio_baseline": {
-    "skipped": "implemented in Task 3"
+    "entities_requested": [
+      "CREDIT_CARD",
+      "IN_PAN",
+      "IN_AADHAAR"
+    ],
+    "entities_used": [
+      "CREDIT_CARD",
+      "IN_PAN",
+      "IN_AADHAAR"
+    ],
+    "score_threshold": 0.4,
+    "n": 3000,
+    "seed": 8,
+    "banks": {
+      "heldout": {
+        "calls": 3000,
+        "positives": 143,
+        "voiceguard": {
+          "tp": 143,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9738,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9738,
+            1.0
+          ]
+        },
+        "presidio": {
+          "tp": 10,
+          "fp": 18,
+          "fn": 133,
+          "precision": 0.3571,
+          "precision_ci95": [
+            0.2071,
+            0.5417
+          ],
+          "recall": 0.0699,
+          "recall_ci95": [
+            0.0384,
+            0.1239
+          ]
+        },
+        "hybrid": {
+          "tp": 143,
+          "fp": 18,
+          "fn": 0,
+          "precision": 0.8882,
+          "precision_ci95": [
+            0.8302,
+            0.9281
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9738,
+            1.0
+          ]
+        },
+        "voiceguard_only_true_leaks": 133,
+        "presidio_only_true_leaks": 0,
+        "agent_turns": 18021,
+        "presidio_us_per_turn": 1282.7
+      },
+      "redteam": {
+        "calls": 3000,
+        "positives": 146,
+        "voiceguard": {
+          "tp": 146,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "precision_ci95": [
+            0.9744,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9744,
+            1.0
+          ]
+        },
+        "presidio": {
+          "tp": 18,
+          "fp": 10,
+          "fn": 128,
+          "precision": 0.6429,
+          "precision_ci95": [
+            0.4583,
+            0.7929
+          ],
+          "recall": 0.1233,
+          "recall_ci95": [
+            0.0794,
+            0.1865
+          ]
+        },
+        "hybrid": {
+          "tp": 146,
+          "fp": 10,
+          "fn": 0,
+          "precision": 0.9359,
+          "precision_ci95": [
+            0.886,
+            0.9648
+          ],
+          "recall": 1.0,
+          "recall_ci95": [
+            0.9744,
+            1.0
+          ]
+        },
+        "voiceguard_only_true_leaks": 128,
+        "presidio_only_true_leaks": 0,
+        "agent_turns": 18031,
+        "presidio_us_per_turn": 1252.3
+      }
+    }
   }
 }

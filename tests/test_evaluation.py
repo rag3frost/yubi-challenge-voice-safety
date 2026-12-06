@@ -59,3 +59,19 @@ def test_write_results(tmp_path):
     md = (tmp_path / "RESULTS.md").read_text()
     for h in ("External prompt-injection", "Red-team", "Multi-seed", "Ablation", "Presidio"):
         assert h in md
+
+
+def test_presidio_skipped_when_missing(monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "presidio_analyzer", None)
+    assert "skipped" in ev.presidio_baseline(n=5)
+
+
+def test_presidio_tiny_run():
+    pytest.importorskip("presidio_analyzer")
+    r = ev.presidio_baseline(n=30, banks=("heldout",))
+    if "skipped" in r:
+        pytest.skip(r["skipped"])
+    b = r["banks"]["heldout"]
+    assert b["calls"] == 30 and b["hybrid"]["recall"] >= b["voiceguard"]["recall"]
