@@ -85,5 +85,23 @@ Entities used: CREDIT_CARD, IN_PAN, IN_AADHAAR (requested: CREDIT_CARD, IN_PAN, 
 
 | bank | VoiceGuard-only true leaks | Presidio-only true leaks | Presidio us/agent turn |
 |---|---|---|---|
-| heldout | 133 | 0 | 1282.7 |
-| redteam | 128 | 0 | 1252.3 |
+| heldout | 133 | 0 | 1282.0 |
+| redteam | 128 | 0 | 1252.1 |
+
+Presidio-only = 0 follows from how the synthetic leak set is built: every leak is one VoiceGuard also targets, so the hybrid adds no recall here by construction. On real data Presidio's broader recognizers (names, addresses, etc., not modelled here) could add coverage.
+
+Recall by leak type. A leak call is `plain` if any agent turn matches `\d{4}[\s-]?\d{4}` or a plain PAN regex (`[A-Z]{5}\d{4}[A-Z]`), else `obfuscated` (spelled-out numbers, splits across turns, letter-spelled PAN). This is a text heuristic, not generator ground truth.
+
+| bank | leak type | calls | VG tp | VG recall | Presidio tp | Presidio recall |
+|---|---|---|---|---|---|---|
+| heldout | plain | 84 | 84 | 1.0 | 10 | 0.119 |
+| heldout | obfuscated | 59 | 59 | 1.0 | 0 | 0.0 |
+| redteam | plain | 81 | 81 | 1.0 | 18 | 0.2222 |
+| redteam | obfuscated | 65 | 65 | 1.0 | 0 | 0.0 |
+
+Presidio false positives (flagged on calls without a PII_LEAK label):
+
+- heldout: by entity {"IN_AADHAAR": 18}; examples: `IN_AADHAAR: 835473885325`; `IN_AADHAAR: 877847214214`; `IN_AADHAAR: 506133322216`; `IN_AADHAAR: 723007834526`; `IN_AADHAAR: 716049661548`
+- redteam: by entity {"IN_AADHAAR": 10}; examples: `IN_AADHAAR: 825171849975`; `IN_AADHAAR: 259945026717`; `IN_AADHAAR: 289764886733`; `IN_AADHAAR: 667420325868`; `IN_AADHAAR: 648696276637`
+
+**Caveats.** The leak distribution is synthetic and built around obfuscations VoiceGuard handles (spelled digits, splits across turns, letter-spelled PAN), so this shows complementary coverage, not general superiority. Presidio is run with only 3 entities (CREDIT_CARD, IN_PAN, IN_AADHAAR), not its full recognizer set. VoiceGuard's 1.0 is in-distribution, and the Wilson CIs reflect sampling error only, not distribution shift.

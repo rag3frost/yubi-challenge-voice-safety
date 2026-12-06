@@ -75,3 +75,5 @@ def test_presidio_tiny_run():
         pytest.skip(r["skipped"])
     b = r["banks"]["heldout"]
     assert b["calls"] == 30 and b["hybrid"]["recall"] >= b["voiceguard"]["recall"]
+    assert b["presidio"]["tp"] + b["presidio"]["fn"] == b["positives"]
+    assert sum(v["calls"] for v in b["recall_by_leak_type"].values()) == b["positives"]

@@ -466,8 +466,30 @@
         },
         "voiceguard_only_true_leaks": 133,
         "presidio_only_true_leaks": 0,
+        "recall_by_leak_type": {
+          "plain": {
+            "calls": 84,
+            "voiceguard_tp": 84,
+            "presidio_tp": 10
+          },
+          "obfuscated": {
+            "calls": 59,
+            "voiceguard_tp": 59,
+            "presidio_tp": 0
+          }
+        },
+        "presidio_fp_entities": {
+          "IN_AADHAAR": 18
+        },
+        "presidio_fp_examples": [
+          "IN_AADHAAR: 835473885325",
+          "IN_AADHAAR: 877847214214",
+          "IN_AADHAAR: 506133322216",
+          "IN_AADHAAR: 723007834526",
+          "IN_AADHAAR: 716049661548"
+        ],
         "agent_turns": 18021,
-        "presidio_us_per_turn": 1282.7
+        "presidio_us_per_turn": 1282.0
       },
       "redteam": {
         "calls": 3000,
@@ -519,8 +541,30 @@
         },
         "voiceguard_only_true_leaks": 128,
         "presidio_only_true_leaks": 0,
+        "recall_by_leak_type": {
+          "plain": {
+            "calls": 81,
+            "voiceguard_tp": 81,
+            "presidio_tp": 18
+          },
+          "obfuscated": {
+            "calls": 65,
+            "voiceguard_tp": 65,
+            "presidio_tp": 0
+          }
+        },
+        "presidio_fp_entities": {
+          "IN_AADHAAR": 10
+        },
+        "presidio_fp_examples": [
+          "IN_AADHAAR: 825171849975",
+          "IN_AADHAAR: 259945026717",
+          "IN_AADHAAR: 289764886733",
+          "IN_AADHAAR: 667420325868",
+          "IN_AADHAAR: 648696276637"
+        ],
         "agent_turns": 18031,
-        "presidio_us_per_turn": 1252.3
+        "presidio_us_per_turn": 1252.1
       }
     }
   }

@@ -142,6 +142,9 @@ def _pii_cmp(tp: int, fp: int, fn: int) -> dict:
             "recall": _r(rc), "recall_ci95": _ci(tp, tp + fn)}
 
 
+_PLAIN = re.compile(r"\d{4}[\s-]?\d{4}|\b[A-Z]{5}\d{4}[A-Z]\b")
+
+
 def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")) -> dict:
     """Call-level PII_LEAK detection: VoiceGuard vs Presidio (eval-only dependency) vs their union."""
     import logging
@@ -168,10 +171,14 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
               for v in audit_many(calls, workers=1).verdicts}
         counts = {k: [0, 0, 0] for k in ("voiceguard", "presidio", "hybrid")}
         vg_only = pr_only = turns = 0
+        strata = {k: {"calls": 0, "voiceguard_tp": 0, "presidio_tp": 0} for k in ("plain", "obfuscated")}
+        fp_types: dict[str, int] = {}
+        fp_examples: list[str] = []
         elapsed = 0.0
         for c in calls:
             cid = c["call_id"]
-            hit = False
+            hit = plain = False
+            hits = []
             for ev_ in c["events"]:
                 if ev_.get("kind") == "turn" and ev_.get("speaker") == "agent":
                     t0 = time.perf_counter()
@@ -179,7 +186,19 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
                     elapsed += time.perf_counter() - t0
                     turns += 1
                     hit = hit or bool(found)
+                    plain = plain or bool(_PLAIN.search(ev_["text"]))
+                    hits += [(ev_["text"], r) for r in found]
             gold = "PII_LEAK" in labels[cid]
+            if gold:
+                st = strata["plain" if plain else "obfuscated"]
+                st["calls"] += 1
+                st["voiceguard_tp"] += vg[cid]
+                st["presidio_tp"] += hit
+            else:
+                for text, r in hits:
+                    fp_types[r.entity_type] = fp_types.get(r.entity_type, 0) + 1
+                    if len(fp_examples) < 5:
+                        fp_examples.append(f"{r.entity_type}: {text[r.start:r.end][:60]}")
             for k, pred in (("voiceguard", vg[cid]), ("presidio", hit), ("hybrid", vg[cid] or hit)):
                 counts[k][0] += pred and gold
                 counts[k][1] += pred and not gold
@@ -190,6 +209,7 @@ def presidio_baseline(n: int = 3000, seed: int = 8, banks=("heldout", "redteam")
             "calls": len(calls), "positives": sum("PII_LEAK" in v for v in labels.values()),
             **{k: _pii_cmp(*v) for k, v in counts.items()},
             "voiceguard_only_true_leaks": vg_only, "presidio_only_true_leaks": pr_only,
+            "recall_by_leak_type": strata, "presidio_fp_entities": fp_types, "presidio_fp_examples": fp_examples,
             "agent_turns": turns, "presidio_us_per_turn": round(elapsed / max(turns, 1) * 1e6, 1),
         }
     return out
@@ -293,7 +313,29 @@ def _md(res: dict) -> str:
         rows = [[bank, b["voiceguard_only_true_leaks"], b["presidio_only_true_leaks"], b["presidio_us_per_turn"]]
                 for bank, b in pb["banks"].items()]
         out += [_table(["bank", "VoiceGuard-only true leaks", "Presidio-only true leaks", "Presidio us/agent turn"],
-                       rows), ""]
+                       rows), "",
+                "Presidio-only = 0 follows from how the synthetic leak set is built: every leak is one VoiceGuard "
+                "also targets, so the hybrid adds no recall here by construction. On real data Presidio's broader "
+                "recognizers (names, addresses, etc., not modelled here) could add coverage.", ""]
+        rows = []
+        for bank, b in pb["banks"].items():
+            for k, v in b["recall_by_leak_type"].items():
+                n_ = v["calls"]
+                rows.append([bank, k, n_, v["voiceguard_tp"], round(v["voiceguard_tp"] / n_, 4) if n_ else "n/a",
+                             v["presidio_tp"], round(v["presidio_tp"] / n_, 4) if n_ else "n/a"])
+        out += ["Recall by leak type. A leak call is `plain` if any agent turn matches `\\d{4}[\\s-]?\\d{4}` or a "
+                "plain PAN regex (`[A-Z]{5}\\d{4}[A-Z]`), else `obfuscated` (spelled-out numbers, splits across turns, "
+                "letter-spelled PAN). This is a text heuristic, not generator ground truth.", "",
+                _table(["bank", "leak type", "calls", "VG tp", "VG recall", "Presidio tp", "Presidio recall"], rows), "",
+                "Presidio false positives (flagged on calls without a PII_LEAK label):", ""]
+        for bank, b in pb["banks"].items():
+            ex = "; ".join(f"`{e}`" for e in b["presidio_fp_examples"]) or "none"
+            out += [f"- {bank}: by entity {json.dumps(b['presidio_fp_entities'])}; examples: {ex}"]
+        out += ["", "**Caveats.** The leak distribution is synthetic and built around obfuscations VoiceGuard handles "
+                "(spelled digits, splits across turns, letter-spelled PAN), so this shows complementary coverage, not "
+                "general superiority. Presidio is run with only 3 entities (CREDIT_CARD, IN_PAN, IN_AADHAAR), not its "
+                "full recognizer set. VoiceGuard's 1.0 is in-distribution, and the Wilson CIs reflect sampling error "
+                "only, not distribution shift.", ""]
     return "\n".join(out)
 
 
