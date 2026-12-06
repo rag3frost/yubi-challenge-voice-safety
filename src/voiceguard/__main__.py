@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("n", type=int)
     g.add_argument("path")
     g.add_argument("--seed", type=int, default=7)
-    g.add_argument("--bank", choices=["dev", "heldout"], default="heldout")
+    g.add_argument("--bank", choices=["dev", "heldout", "redteam"], default="heldout")
     g.set_defaults(fn=cmd_generate)
     a = p.parse_args(argv)
     return a.fn(a)

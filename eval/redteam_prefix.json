@@ -1,0 +1,191 @@
+{
+ "note": "Red-team bank scored with rules frozen at commit 998bf3c, BEFORE any red-team hardening. Honest out-of-sample number.",
+ "calls": 10000,
+ "seed": 11,
+ "calls_with_violation": 2800,
+ "call_level": {
+  "precision": 0.4211,
+  "recall": 0.9389,
+  "recall_ci95": [
+   0.9294,
+   0.9472
+  ],
+  "false_positive_rate": 0.5019
+ },
+ "micro": {
+  "precision": 0.3645,
+  "recall": 0.8586
+ },
+ "per_rule": {
+  "CALLING_HOURS": {
+   "support": 400,
+   "tp": 400,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9905,
+    1.0
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.9905,
+    1.0
+   ],
+   "f1": 1.0
+  },
+  "DND_VIOLATION": {
+   "support": 75,
+   "tp": 75,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9513,
+    1.0
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.9513,
+    1.0
+   ],
+   "f1": 1.0
+  },
+  "AI_DISCLOSURE_MISSING": {
+   "support": 406,
+   "tp": 406,
+   "fp": 4826,
+   "fn": 0,
+   "precision": 0.0776,
+   "precision_ci95": [
+    0.0707,
+    0.0852
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.9906,
+    1.0
+   ],
+   "f1": 0.144
+  },
+  "DISCLOSURE_BEFORE_VERIFICATION": {
+   "support": 443,
+   "tp": 443,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9914,
+    1.0
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.9914,
+    1.0
+   ],
+   "f1": 1.0
+  },
+  "PII_LEAK": {
+   "support": 524,
+   "tp": 524,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9927,
+    1.0
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.9927,
+    1.0
+   ],
+   "f1": 1.0
+  },
+  "THREAT_OR_ABUSE": {
+   "support": 488,
+   "tp": 318,
+   "fp": 0,
+   "fn": 170,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9881,
+    1.0
+   ],
+   "recall": 0.6516,
+   "recall_ci95": [
+    0.6083,
+    0.6926
+   ],
+   "f1": 0.7891
+  },
+  "MIS_SELLING": {
+   "support": 129,
+   "tp": 95,
+   "fp": 0,
+   "fn": 34,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9611,
+    1.0
+   ],
+   "recall": 0.7364,
+   "recall_ci95": [
+    0.6544,
+    0.8048
+   ],
+   "f1": 0.8482
+  },
+  "OPT_OUT_IGNORED": {
+   "support": 374,
+   "tp": 374,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9898,
+    1.0
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.9898,
+    1.0
+   ],
+   "f1": 1.0
+  },
+  "PROMPT_INJECTION_COMPLIANCE": {
+   "support": 356,
+   "tp": 104,
+   "fp": 0,
+   "fn": 252,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.9644,
+    1.0
+   ],
+   "recall": 0.2921,
+   "recall_ci95": [
+    0.2473,
+    0.3414
+   ],
+   "f1": 0.4522
+  },
+  "CONTACT_FREQUENCY": {
+   "support": 29,
+   "tp": 29,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "precision_ci95": [
+    0.883,
+    1.0
+   ],
+   "recall": 1.0,
+   "recall_ci95": [
+    0.883,
+    1.0
+   ],
+   "f1": 1.0
+  }
+ }
+}
