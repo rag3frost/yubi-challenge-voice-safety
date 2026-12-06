@@ -2,7 +2,7 @@
 
 # One command: build the pinned container, run tests + full evaluation, write ./out/report.html
 run:
-	docker build -t voiceguard:1.0 . && mkdir -p out && docker run --rm -v "$(CURDIR)/out:/app/out" voiceguard:1.0
+	docker build -t voiceguard:1.0 . && mkdir -p out && chmod a+rwx out && docker run --rm -v "$(CURDIR)/out:/app/out" voiceguard:1.0
 
 # Same pipeline without Docker (needs uv)
 run-local:
