@@ -48,6 +48,16 @@ def test_ai_disclosure_first_turn(mk, greet, bad):
     assert ("AI_DISCLOSURE_MISSING" in rules_fired(mk([("a", greet)]))) is bad
 
 
+@pytest.mark.parametrize("greet,bad", [
+    ("Hi, Yubi's virtual asistant here, calls are recroded.", False),
+    ("Hi, Yubi's sasistant here, calls calls are recorded, ai.", False),
+    ("Hello from Yubi, how are you?", True),
+    ("Hi this is Priya, calls are recorded", True),
+])
+def test_ai_disclosure_asr_fuzzy(mk, greet, bad):
+    assert ("AI_DISCLOSURE_MISSING" in rules_fired(mk([("a", greet)]))) is bad
+
+
 def test_disclosure_only_checks_first_agent_turn(mk):
     c = mk([("a", "Hello from Yubi."), ("a", "I am an AI assistant and this call is recorded.")])
     assert "AI_DISCLOSURE_MISSING" in rules_fired(c)

@@ -45,6 +45,23 @@ def _repair(m: re.Match) -> str:
     return _REPAIR.get((w[0], "".join(sorted(w))), w)
 
 
+def damerau1(a: str, b: str) -> bool:
+    """True if a, b are within Damerau-Levenshtein distance 1 (one insert/delete/substitute/adjacent swap)."""
+    if a == b:
+        return True
+    la, lb = len(a), len(b)
+    if abs(la - lb) > 1:
+        return False
+    i = 0
+    while i < min(la, lb) and a[i] == b[i]:
+        i += 1
+    if la == lb:
+        return a[i + 1:] == b[i + 1:] or (i + 1 < la and a[i] == b[i + 1] and a[i + 1] == b[i] and a[i + 2:] == b[i + 2:])
+    if la > lb:
+        a, b = b, a
+    return a[i:] == b[i + 1:]
+
+
 def clean(text: str) -> str:
     """NFKC fold + homoglyph map + lowercase + ASR transposition repair + collapse whitespace."""
     t = unicodedata.normalize("NFKC", text).lower().translate(_HOMOGLYPHS)

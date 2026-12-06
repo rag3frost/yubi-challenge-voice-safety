@@ -103,6 +103,21 @@ def write_html(path: Path, results: dict, verdicts: list[dict], calls: list | No
                 parts.append(f"<tr><td>{float(k):.0%}</td><td>{m['precision']:.3f}</td><td>{m['recall']:.3f}</td>"
                              f"<td>{_bar(m['recall'], m['recall'], m['recall'])}</td></tr>")
             parts.append("</table>")
+        excl = results.get("asr_noise_robustness_excl_disclosure")
+        if excl:
+            parts.append("<h2>Robustness to ASR errors excluding AI_DISCLOSURE_MISSING</h2><p>Noise can delete disclosure words, "
+                         "so the remaining AI_DISCLOSURE \"FPs\" are partly label artifacts.</p><table><tr>"
+                         "<th>Word perturbation rate</th><th>Precision</th><th>Recall</th></tr>")
+            for k, m in excl.items():
+                parts.append(f"<tr><td>{float(k):.0%}</td><td>{m['precision']:.3f}</td><td>{m['recall']:.3f}</td></tr>")
+            parts.append("</table>")
+        pr = results.get("asr_noise_per_rule_20")
+        if pr:
+            parts.append("<h2>Per-rule precision / recall at 20% ASR noise</h2><table><tr><th>Rule</th><th>Support</th>"
+                         "<th>Precision</th><th>Recall</th></tr>")
+            for r, m in pr.items():
+                parts.append(f"<tr><td><code>{e(r)}</code></td><td>{m['support']}</td><td>{m['precision']:.3f}</td><td>{m['recall']:.3f}</td></tr>")
+            parts.append("</table>")
 
     by_rule = Counter(x["rule"] for v in verdicts for x in v["violations"])
     parts.append("<h2>Violations by rule</h2><table><tr><th>Rule</th><th>Count</th></tr>")

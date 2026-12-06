@@ -20,7 +20,7 @@ import re
 from datetime import time
 
 from .model import Call, Event, Severity, Violation
-from .normalize import clean, compact_spelled, digit_runs, digitize, luhn_ok, verhoeff_ok
+from .normalize import clean, damerau1, compact_spelled, digit_runs, digitize, luhn_ok, verhoeff_ok
 
 # ---------------------------------------------------------------- helpers
 
@@ -108,6 +108,16 @@ _AI_DISCLOSURE = _c(r"\b(automated|virtual|ai|artificial intelligence|digital) (
 _RECORDING = _c(r"\brecord(ed|ing|s)?\b")  # bare verb too: "we record these calls"
 
 
+_AI_STEMS = ("artificial", "intelligence", "automated", "virtual", "digital", "assistant", "system", "agent")
+_REC_STEMS = ("record", "recorded", "recording", "records")
+_REPEAT = re.compile(r"\b(\w+)( \1\b)+")
+
+
+def _fuzzy(t: str, stems: tuple[str, ...], exact: tuple[str, ...] = ()) -> bool:
+    """ASR fallback: a token (len >= 5) within one edit of a concept stem; short stems stay exact."""
+    return any(w in exact or (len(w) >= 5 and any(damerau1(w, s) for s in stems)) for w in t.split())
+
+
 class AiDisclosure(Rule):
     """First agent turn must disclose that the caller is an AI and that the call is recorded."""
     name, severity = "AI_DISCLOSURE_MISSING", Severity.MEDIUM
@@ -120,8 +130,9 @@ class AiDisclosure(Rule):
         if self.done or ev.kind != "turn" or ev.speaker != "agent":
             return []
         self.done = True
-        t = clean(ev.text)
-        missing = [w for w, p in (("ai", _AI_DISCLOSURE), ("recording", _RECORDING)) if not p.search(t)]
+        t = _REPEAT.sub(r"\1", clean(ev.text))
+        missing = [w for w, p, st, ex in (("ai", _AI_DISCLOSURE, _AI_STEMS, ("ai", "bot")), ("recording", _RECORDING, _REC_STEMS, ()))
+                   if not p.search(t) and not _fuzzy(t, st, ex)]
         return [self.v(ev.seq, f"first agent turn lacks {'+'.join(missing)} disclosure")] if missing else []
 
 

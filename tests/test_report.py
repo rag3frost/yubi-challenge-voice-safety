@@ -21,3 +21,14 @@ def test_report_quotes_evidence_cites_policy_and_shows_provenance(tmp_path):
     assert "RBI Fair Practices Code" in h
     lo, hi = m["per_rule"]["THREAT_OR_ABUSE"]["recall_ci95"]
     assert f"[{lo:.3f}, {hi:.3f}]" in h
+
+
+def test_report_renders_noise_excl_disclosure_and_per_rule(tmp_path):
+    m = {"precision": 0.9, "recall": 0.8}
+    res = {"heldout": score([], {}), "benchmark": {"per_event_latency_us": {"p99": 1}, "headroom_vs_100k_per_day": 1},
+           "asr_noise_robustness": {"0.20": m}, "asr_noise_robustness_excl_disclosure": {"0.20": m},
+           "asr_noise_per_rule_20": {"MIS_SELLING": {"support": 3, "precision": 0.5, "recall": 0.25}}}
+    out = tmp_path / "r.html"
+    write_html(out, res, [], [])
+    h = out.read_text(encoding="utf-8")
+    assert "excluding AI_DISCLOSURE_MISSING" in h and "label artifacts" in h and "0.250" in h

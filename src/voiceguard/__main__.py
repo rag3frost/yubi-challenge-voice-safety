@@ -85,10 +85,20 @@ def cmd_run(a) -> int:
         if bank == "heldout":
             held_res, held_calls = res, calls
             results["benchmark"] = benchmark(calls, a.workers)
-            results["asr_noise_robustness"] = {
-                f"{rate:.2f}": score(audit_many(asr_noise(calls, rate, a.seed), workers=a.workers).verdicts, labels)["micro"]
-                for rate in (0.0, 0.02, 0.05, 0.10, 0.20)
-            }
+            ex = "AI_DISCLOSURE_MISSING"
+            ex_labels = {c: g - {ex} for c, g in labels.items()}
+            full, excl = {}, {}
+            for rate in (0.0, 0.02, 0.05, 0.10, 0.20):
+                vs = audit_many(asr_noise(calls, rate, a.seed), workers=a.workers).verdicts
+                sc = score(vs, labels)
+                full[f"{rate:.2f}"] = sc["micro"]
+                excl[f"{rate:.2f}"] = score(
+                    [v | {"violations": [x for x in v["violations"] if x["rule"] != ex]} for v in vs], ex_labels)["micro"]
+                if rate == 0.20:
+                    results["asr_noise_per_rule_20"] = {
+                        r: {k: m[k] for k in ("support", "precision", "recall")} for r, m in sc["per_rule"].items()}
+            results["asr_noise_robustness"] = full
+            results["asr_noise_robustness_excl_disclosure"] = excl
     _write_verdicts(out, held_res)
     results["wall_seconds"] = round(time.perf_counter() - t0, 2)
     (out / "metrics.json").write_text(json.dumps(results, indent=2))
