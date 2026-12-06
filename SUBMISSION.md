@@ -2,7 +2,7 @@
 **Candidate Name:** Sujal Sakhare
 **Institution & Roll Identifier:** VIT | 23BAI11292
 **GitHub Repository Link:** https://github.com/rag3frost/yubi-challenge-voice-safety
-**Target Commit Hash:** 6c7ae34ff7d8d700a6987bf15af43c27b45367d2
+**Target Commit Hash:** 04bd816f0a04b0f52d831e8630f2a7c16e1c6780
 
 ## 1. Problem Definition
 AI voice agents run collections and wealth sales at 100k calls/day. Any call can breach RBI recovery conduct, TRAI DND, SEBI mis-selling or DPDP privacy rules, or be hijacked by the caller. Humans review about 1% of calls, so every call needs a machine verdict and critical breaches must stop *mid-call*.
